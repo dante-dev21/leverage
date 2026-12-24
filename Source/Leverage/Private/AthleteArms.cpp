@@ -323,6 +323,10 @@ void AAthlete::PoseArms(float DeltaSeconds)
 		{
 			PoseFallenArm(Side);
 		}
+		else if (bBlocking)
+		{
+			BlockArm(Side, DeltaSeconds);
+		}
 		else if (Meeting)
 		{
 			MeetContact(Side, *Meeting);

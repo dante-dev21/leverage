@@ -82,7 +82,7 @@ void AAthlete::AimLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hi
 	AimJoint(Feet[Side], Leg.Shank.Inverse() * FootRotation, 1, Damping);
 }
 
-void AAthlete::PushLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hip, const FVector& Ankle, const FVector& PressureM, const FVector& ForceN, double HoldPose, float DeltaSeconds, const FQuat& FootRotation)
+void AAthlete::PushLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hip, const FVector& Ankle, const FVector& PressureM, const FVector& ForceN, double HoldPose, float DeltaSeconds, const FQuat& FootRotation, const FVector& TurnNm)
 {
 	const double HalfFrame = 0.5 * DeltaSeconds;
 	const TConstArrayView<FSegmentPlan> Plan = Segments();
@@ -97,7 +97,7 @@ void AAthlete::PushLeg(int32 Side, const FQuat& PelvisRotation, const FVector& H
 		const FVector JointSpot = Bone.GetLocation() * SimUnits::MPerCm + Bone.GetRotation().RotateVector(Segment.Joint - Segment.Centre);
 
 		// For the ground to push back with this force, each joint has to hold against its turning effect.
-		const FVector TorqueNm = -FVector::CrossProduct(PressureM - JointSpot, ForceN);
+		const FVector TorqueNm = -FVector::CrossProduct(PressureM - JointSpot, ForceN) - TurnNm;
 		// The target stays put for the whole frame while the joint moves, so aim from where the joint will be halfway.
 		const FVector Spin = Parts[Chain[Link]]->GetPhysicsAngularVelocityInRadians() - Parts[Segment.Parent]->GetPhysicsAngularVelocityInRadians();
 		const FQuat Now = FQuat::MakeFromRotationVector(Parent.UnrotateVector(Spin) * HalfFrame) * Parent.Inverse() * Bone.GetRotation();
@@ -251,9 +251,21 @@ void AAthlete::Think(float DeltaSeconds)
 	}
 	if (!bUp)
 	{
+		bBlocking = false;
 		PoseFall(Body, DeltaSeconds);
 		return;
 	}
+	if (WantsToBlock(Body))
+	{
+		if (!bBlocking)
+		{
+			StartBlock(Body);
+			Body = Sense();
+		}
+		Block(Body, DeltaSeconds);
+		return;
+	}
+	bBlocking = false;
 	if (WantsToRun(Body) && !bRunning)
 	{
 		StartRun(Body);
