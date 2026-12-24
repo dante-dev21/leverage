@@ -22,10 +22,11 @@ You are number 27. Carry the ball 20 yards to the gold line, then stop the compu
 |---|---|---|
 | Run | WASD | Left stick |
 | Get low, and cover the ball | Left Ctrl | Left trigger |
-| Wrap up the runner (hold) | Left mouse | X / Square |
+| With the ball: stiff arm (hold) | Left mouse | X / Square |
+| Without it: wrap up the runner (hold) | Left mouse | X / Square |
 | New match | R | Menu |
 
-With the ball: cut late, because the defender commits before reaching you. Get low when you cannot avoid the hit. On defense: go through the runner, and start wrapping just before you get there.
+With the ball: cut late, because the defender commits before reaching you. A stiff arm keeps a slow or glancing tackler off, on the side of your free arm only, which is your left. Meanwhile that hand cannot cover the ball. Get low when you cannot avoid the hit. On defense: go through the runner, and start wrapping just before you get there.
 
 ### Body lab
 
@@ -46,7 +47,7 @@ You are the runner in blue. Three defenders of different sizes come after you.
 |---|---|---|
 | Run | WASD | Left stick |
 | Get low | Left Ctrl | Left trigger |
-| Wrap up an opponent (only without the ball) | Left mouse | X / Square |
+| Wrap up an opponent, or stiff arm him when you have the ball (hold) | Left mouse | X / Square |
 | Throw | Space | A / Cross |
 | Reset | R | Menu |
 

@@ -47,6 +47,8 @@ private:
 	double Fake;
 	bool bPowerRun; // goes through the defender instead of around
 	bool bCutting = false;
+	bool bStiffArm;
+	double ArmAhead; // how early the free arm goes out, seconds before contact. Less than none is too late
 
 	// How this defender comes at the ball. Changes every carry.
 	double Approach; // effort while still far away

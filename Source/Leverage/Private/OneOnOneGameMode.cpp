@@ -105,7 +105,7 @@ void AOneOnOneGameMode::Tick(float DeltaSeconds)
 	{
 		PC->SetViewTarget(Camera);
 	}
-	Referee->HumanIntent = HumanControl::Read(*PC, Camera->Steer(HumanControl::Stick(*PC)));
+	Referee->HumanIntent = HumanControl::Read(*PC, Camera->Steer(HumanControl::Stick(*PC)), bMyBall);
 
 	const OneOnOne::FMatch& Match = Referee->GetMatch();
 	FString Banner;
@@ -128,5 +128,5 @@ void AOneOnOneGameMode::Tick(float DeltaSeconds)
 	ALabHud::Show(PC, FString::Printf(TEXT("YOU %d TD, %d yd    THEM %d TD, %d yd    carry %d of %d"), Us.Touchdowns, Us.Yards, Other.Touchdowns, Other.Yards,
 		FMath::Min(OneOnOne::CarriesEach, FMath::Min(Us.Carries, Other.Carries) + 1), OneOnOne::CarriesEach),
 		bMyBall ? FLinearColor(0.3f, 0.85f, 0.85f) : FLinearColor(1.f, 0.75f, 0.45f),
-		bMyBall ? TEXT("WASD: run   Ctrl: get low and cover the ball   R: new match   Tab: body lab") : TEXT("WASD: run   Ctrl: get low   Hold left mouse: wrap up   R: new match   Tab: body lab"), Banner);
+		bMyBall ? TEXT("WASD: run   Ctrl: get low and cover the ball   Hold left mouse: stiff arm   R: new match   Tab: body lab") : TEXT("WASD: run   Ctrl: get low   Hold left mouse: wrap up   R: new match   Tab: body lab"), Banner);
 }

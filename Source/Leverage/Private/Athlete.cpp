@@ -102,12 +102,17 @@ void AAthlete::BeginPlay()
 	UPhysicalMaterial* Pads = NewObject<UPhysicalMaterial>(this);
 	Pads->Friction = 0.5f;
 	Pads->Restitution = 0.05f;
+	UPhysicalMaterial* Gloves = NewObject<UPhysicalMaterial>(this);
+	Gloves->Friction = 1.2f; // sticky palms on cloth, an estimate
+	Gloves->Restitution = 0.05f;
+	Gloves->bOverrideFrictionCombineMode = true;
+	Gloves->FrictionCombineMode = EFrictionCombineMode::Max;
 
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		UPrimitiveComponent* Part = Parts[Index];
 		Part->SetMassOverrideInKg(NAME_None, MassKg * Plan[Index].MassFraction);
-		Part->SetPhysMaterialOverride(Index == FootL || Index == FootR ? Cleats : Pads);
+		Part->SetPhysMaterialOverride(Index == FootL || Index == FootR ? Cleats : Index == HandL || Index == HandR ? Gloves : Pads);
 		Part->SetNotifyRigidBodyCollision(true); // arms feel what they touch, and the referee sees what touches the ground
 		Part->BodyInstance.SetPositionSolverIterationCount(24);
 		Part->BodyInstance.SetVelocitySolverIterationCount(6);
@@ -151,7 +156,7 @@ double AAthlete::StrengthNm(int32 Index, bool bBending) const
 	return (bBending ? Segment.BendNm : Segment.UnbendNm) * FMath::Max(0.f, CVarMuscle.GetValueOnGameThread());
 }
 
-void AAthlete::AimJoint(int32 Index, const FQuat& Relative, double Activation, double Damping)
+void AAthlete::AimJoint(int32 Index, const FQuat& Relative, double Activation, double Damping, double Tension)
 {
 	const FSegmentPlan& Segment = Segments()[Index];
 	const double Middle = (Segment.BendMaxDeg + Segment.BendMinDeg) * 0.5;
@@ -179,7 +184,8 @@ void AAthlete::AimJoint(int32 Index, const FQuat& Relative, double Activation, d
 	const double Scale = FMath::Max(0.0, Activation * CVarMuscle.GetValueOnGameThread()) * SimUnits::UETorquePerNm;
 	UPhysicsConstraintComponent* Joint = Joints[Index];
 	Joint->ConstraintInstance.SetAngularOrientationTarget(Target);
-	Joint->SetAngularDriveParams(Segment.StiffnessNm * Scale / ChaosDriveScale, Segment.StiffnessNm * Damping * Scale / ChaosDriveScale, (Pull < 0 ? Segment.UnbendNm : Segment.BendNm) * Scale);
+	const double Stiffness = Segment.StiffnessNm * Tension * Scale / ChaosDriveScale;
+	Joint->SetAngularDriveParams(Stiffness, Stiffness * Damping, (Pull < 0 ? Segment.UnbendNm : Segment.BendNm) * Scale);
 }
 
 void AAthlete::AimJoint(int32 Index, double BendDeg, double SideDeg, double Activation)
