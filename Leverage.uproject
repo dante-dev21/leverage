@@ -1,0 +1,14 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "Games",
+	"Description": "Physics-driven American football.",
+	"Modules": [
+		{ "Name": "LeverageSim", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "Leverage", "Type": "Runtime", "LoadingPhase": "Default" }
+	],
+	"Plugins": [
+		{ "Name": "PhysicsControl", "Enabled": true },
+		{ "Name": "AndroidFileServer", "Enabled": false }
+	]
+}
