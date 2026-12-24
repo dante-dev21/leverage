@@ -1,5 +1,6 @@
 // Takes pictures of the running game with its on-screen text, while keys are pressed as a person would. For checking the
 // game without opening a window: run it with -game -RenderOffscreen.
+#include "BlockReferee.h"
 #include "OneOnOneReferee.h"
 #include "ToolFile.h"
 #include "Athlete.h"
@@ -37,7 +38,7 @@ namespace
 		float Live = 0;
 		float Since = 0;
 		int32 Carries = -1;
-		AOneOnOneReferee::EPhase Before = AOneOnOneReferee::EPhase::Final;
+		bool bWasSet = false;
 
 		bool Tick(float DeltaSeconds)
 		{
@@ -48,18 +49,19 @@ namespace
 				return true;
 			}
 			const TActorIterator<AOneOnOneReferee> Referee(World);
-			if (!Referee)
+			const TActorIterator<ABlockReferee> Drill(World);
+			if (!Referee && !Drill)
 			{
 				return true;
 			}
-			const AOneOnOneReferee::EPhase Now = Referee->GetPhase();
-			if (Now == AOneOnOneReferee::EPhase::Set && Before != Now)
+			const bool bSet = Referee ? Referee->GetPhase() == AOneOnOneReferee::EPhase::Set : Drill->GetPhase() == ABlockReferee::EPhase::Set;
+			if (bSet && !bWasSet)
 			{
 				++Carries;
 				Live = 0;
 			}
-			Before = Now;
-			Live += Now == AOneOnOneReferee::EPhase::Set ? 0 : DeltaSeconds;
+			bWasSet = bSet;
+			Live += bSet ? 0 : DeltaSeconds;
 			for (FPress& Press : Presses)
 			{
 				const bool bDown = Live > Press.From && Live < Press.To;
@@ -77,7 +79,7 @@ namespace
 				{
 					FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s_%03d.png"), *Path, Taken), true, false);
 				}
-				const AAthlete* Me = Referee->GetPlayer(0);
+				const AAthlete* Me = Referee ? Referee->GetPlayer(0) : Drill->GetPlayer(0);
 				UE_LOG(LogTemp, Display, TEXT("SCREEN %03d carry %d, %.2f s, %.0f fps: me at %.1f %.1f m, %.1f m/s, %s"), Taken, Carries, Live, 1 / DeltaSeconds, Me->CentreOfMass().X / 100, Me->CentreOfMass().Y / 100, Me->CentreOfMassVelocity().Size2D() / 100, Me->IsUp() ? TEXT("up") : TEXT("down"));
 				++Taken;
 			}
