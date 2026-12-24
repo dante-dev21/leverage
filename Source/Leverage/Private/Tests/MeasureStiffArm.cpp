@@ -16,6 +16,7 @@ namespace
 		double Nearest = 0;
 		double Metres = 0;
 		double Squares = 0;
+		double ArmFor = 0;
 
 		void Add(FPairField& Pair, double Seconds, TFunctionRef<void()> Steer)
 		{
@@ -66,10 +67,10 @@ namespace
 	}
 
 	/** Chased by the computer's defender while running straight on. SideM is where that one starts, to the right of the carrier. */
-	FTries Chase(float Rate, double AheadM, double SideM, int32 Seeds, bool bStiffArm)
+	FTries Chase(float Rate, double AheadM, double SideM, int32 Seeds, bool bStiffArm, int32 First = 1)
 	{
 		FTries Tries;
-		for (int32 Seed = 1; Seed <= Seeds; ++Seed)
+		for (int32 Seed = First; Seed < First + Seeds; ++Seed)
 		{
 			const FChaseDrill::FResult One = FChaseDrill::Run(Rate, AheadM, SideM, Seed, bStiffArm);
 			++Tries.Total;
@@ -80,6 +81,7 @@ namespace
 			Tries.Nearest += One.Nearest;
 			Tries.Metres += One.Metres;
 			Tries.Squares += One.Metres * One.Metres;
+			Tries.ArmFor += One.ArmFor;
 		}
 		return Tries;
 	}
@@ -103,6 +105,38 @@ namespace
 			Fell += Pair.Runner->HasFallen();
 		}
 		return Fell;
+	}
+
+	/** Chased from eight places, all counted together. */
+	void MeasureChases(float Rate, int32 Tries, int32 First)
+	{
+		for (const bool bStiffArm : {false, true})
+		{
+			FTries All, Free;
+			FString Starts;
+			for (const double Side : {-2.5, 2.5})
+			{
+				for (const double Ahead : {5.0, 3.5, 2.5, 2.0})
+				{
+					const FTries Of = Chase(Rate, Ahead, Side, Tries, bStiffArm, First);
+					Starts += FString::Printf(TEXT(" %s %.1f m %d and %.1f m,"), Side < 0 ? TEXT("free") : TEXT("ball"), Ahead, Of.Down, Of.Metres / Tries);
+					for (FTries* Sum : {&All, &Free})
+					{
+						if (Sum == &All || Side < 0)
+						{
+							Sum->Total += Of.Total;
+							Sum->Held += Of.Held;
+							Sum->Down += Of.Down;
+							Sum->Metres += Of.Metres;
+							Sum->HeldFor += Of.HeldFor;
+							Sum->ArmFor += Of.ArmFor;
+						}
+					}
+				}
+			}
+			UE_LOG(LogTemp, Display, TEXT("MEASURE %.0f fps, chased from eight places, %s: down %d of %d, carried %.1f m. From the free side %d of %d, %.1f m. Got hold %d, for %.2f s, %.2f s of it by an arm. Each:%s"), Rate, bStiffArm ? TEXT("STIFF ARM") : TEXT("nothing  "),
+				All.Down, All.Total, All.Metres / All.Total, Free.Down, Free.Total, Free.Metres / Free.Total, All.Held, All.HeldFor / FMath::Max(1, All.Held), All.ArmFor / FMath::Max(1, All.Held), *Starts);
+		}
 	}
 
 	/** What the stiff arm is worth: the same tacklers against a carrier with and without it. */
@@ -137,6 +171,10 @@ namespace
 				UE_LOG(LogTemp, Display, TEXT("MEASURE %.0f fps, alone with the ball, changing direction for 10 s, %s: fell in %d of %d"), Rate, bStiffArm ? TEXT("ARM UP ") : TEXT("nothing"), Alone(Rate, Of, bStiffArm), Of);
 			}
 		}
+		if (What == TEXT("mix"))
+		{
+			MeasureChases(Rate, Tries > 0 ? Tries : 16, Args.Num() > 3 && Args[3].IsNumeric() ? FCString::Atoi(*Args[3]) : 1);
+		}
 		const bool bBeside = What == TEXT("beside"); // only from where the arm can do something
 		if (What == TEXT("run") || bBeside)
 		{
@@ -164,7 +202,7 @@ namespace
 		}
 	}
 
-	FAutoConsoleCommand MeasureStiffArmCommand(TEXT("lev.MeasureStiffArm"), TEXT("lev.MeasureStiffArm <frames per second> <front|free|ball|low|run|beside|alone> [tries, for the last three] [quit]: tacklers against a carrier with and without the stiff arm."), FConsoleCommandWithArgsDelegate::CreateStatic(&MeasureStiffArm));
+	FAutoConsoleCommand MeasureStiffArmCommand(TEXT("lev.MeasureStiffArm"), TEXT("lev.MeasureStiffArm <frames per second> <front|free|ball|low|run|beside|alone|mix> [tries, for the last four] [first seed, for the last one] [quit]: tacklers against a carrier with and without the stiff arm."), FConsoleCommandWithArgsDelegate::CreateStatic(&MeasureStiffArm));
 }
 
 #endif
