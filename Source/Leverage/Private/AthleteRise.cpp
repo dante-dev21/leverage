@@ -102,7 +102,9 @@ namespace
 	constexpr double MostUpMps2 = 20.0;  // m/s2
 	constexpr double StanceFirm = 0.3;
 
-	constexpr double Used = 0.85;          // of a joint's strength that a planned push may take. The rest keeps the pose
+	constexpr double Planned = 0.95;       // of a joint's strength that he counts on. The rest is for turns within a frame that he cannot foresee
+	constexpr double Sway = 0.1;           // rad, how far a joint may lie from where he expects it. An ankle is three times weaker one way than aside
+	constexpr double Used = 0.85;          // of that, for a planned push. What is left keeps the pose
 	constexpr double SwingDamping = 0.02;  // seconds
 	constexpr double HoldDamping = 0.06;
 	constexpr double TouchM = 0.02;        // how near the grass counts as on it
@@ -138,16 +140,55 @@ void AAthlete::SetRise(ERise Next)
 
 void AAthlete::Work(int32 Index, const FVector& TorqueNm, const FQuat& Relative, double Firmness, double Damping)
 {
-	const bool bBending = FVector::DotProduct(TorqueNm, Parts[Segments()[Index].Parent]->GetRightVector()) > 0;
-	const FVector Turn = TorqueNm.GetClampedToMaxSize(Used * StrengthNm(Index, bBending));
-	TurnJoint(Index, Turn);
-	AimJoint(Index, Relative, Firmness, Damping, 1, Turn.Size());
+	// Bending has a strength for each way. Leaning sideways and turning have the one for bending.
+	const double Bend = Planned * StrengthNm(Index, true);
+	const double Unbend = Planned * StrengthNm(Index, false);
+	const double Strongest = FMath::Max(Bend, Unbend); // and no turn at all is ever harder than this, however the bones lie
+	UPrimitiveComponent* Parent = Parts[Segments()[Index].Parent];
+	const FVector Axis = Parent->GetRightVector();
+	FVector& Nm = Working[Index];
+	Nm = Axis * FMath::Clamp(TorqueNm | Axis, -Used * Unbend, Used * Bend) + FVector::VectorPlaneProject(TorqueNm, Axis).GetClampedToMaxSize(Used * Bend);
+
+	// This push keeps its direction for a whole frame while the bones turn, so it has to fit until the end of the frame,
+	// also when a knock turns them twice as fast.
+	const double Frame = GetWorld()->GetDeltaSeconds();
+	auto After = [Frame](UPrimitiveComponent* Part, int32 Frames) { return FQuat::MakeFromRotationVector(Part->GetPhysicsAngularVelocityInRadians() * Frame * Frames) * Part->GetComponentQuat(); };
+	for (int32 Frames = 1; Frames <= 2; ++Frames)
+	{
+		const FVector About = After(Parent, Frames).GetAxisY();
+		const double Bending = Nm | About;
+		const double Aside = FVector::VectorPlaneProject(Nm, About).Size();
+		Nm *= FMath::Min3(1.0, Used * (Bending > 0 ? Bend : Unbend) / FMath::Max(FMath::Abs(Bending) + Aside * Sway, 1e-3), Used * Bend / FMath::Max(Aside, 1e-3));
+	}
+	Nm = Nm.GetClampedToMaxSize(Used * Strongest);
+	TurnJoint(Index, Nm);
+
+	// The pose gets what is left. Which way it pulls can change within a frame, so that has to be enough both ways.
+	// Chaos limits a drive about each axis of the bone by itself, and what it does about several of them adds up.
+	double Left = (Strongest - Nm.Size()) / UE_DOUBLE_SQRT_3;
+	for (int32 Frames = 0; Frames <= 2; ++Frames)
+	{
+		const FVector About = After(Parent, Frames).GetAxisY();
+		const FQuat Bone = After(Parts[Index], Frames);
+		const double Aside = FVector::VectorPlaneProject(Nm, About).Size();
+		for (int32 Corner = 0; Corner < 4; ++Corner)
+		{
+			const FVector All = Bone.RotateVector(FVector(1, Corner & 1 ? 1 : -1, Corner & 2 ? 1 : -1));
+			Left = FMath::Min(Left, (FMath::Min(Bend - (Nm | About), Unbend + (Nm | About)) - Aside * Sway) / FMath::Max(FMath::Abs(All | About), 1e-3));
+			Left = FMath::Min(Left, (Bend - Aside) / FMath::Max(FVector::VectorPlaneProject(All, About).Size(), 1e-3));
+		}
+	}
+	AimJoint(Index, Relative, Firmness, Damping, 1, Left);
 }
 
 void AAthlete::PoseFall(const FSense& Body, float DeltaSeconds)
 {
 	FallTime += DeltaSeconds;
 	RiseTime += DeltaSeconds;
+	for (FVector& Nm : Working)
+	{
+		Nm = FVector::ZeroVector;
+	}
 	if (!WantsUp())
 	{
 		Rising = ERise::Lying;
