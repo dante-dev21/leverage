@@ -326,7 +326,8 @@ double AAthlete::SecondsToMeeting(FVector2D& Towards) const
 
 void AAthlete::PushOn(const FSense& Body, float DeltaSeconds)
 {
-	const double Share = FMath::Clamp(CVarPush.GetValueOnGameThread(), 0.f, 1.f);
+	// Not with the pads down: bent over like that it makes him fall when he turns.
+	const double Share = FMath::Clamp(CVarPush.GetValueOnGameThread(), 0.f, 1.f) * (1 - FMath::Clamp(Intent.PadLevel, 0.f, 1.f));
 	if (Share <= 0 || InTouch > 0.f || Shaky > 0.f)
 	{
 		Pushing = FVector2D::ZeroVector;
