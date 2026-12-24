@@ -35,5 +35,5 @@ BodyPlan::FSkinSpot BodyPlan::NearestSkin(const FSegmentPlan& Part, const FVecto
 		Distance = Off.Size();
 		Normal = Off / Distance;
 	}
-	return {Turn(Spot), Turn(Normal), Distance};
+	return {Turn(Spot), Turn(Normal), Distance, FMath::Abs(P.Z) > Half.Z};
 }

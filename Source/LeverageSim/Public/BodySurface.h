@@ -10,6 +10,7 @@ namespace BodyPlan
 		FVector Spot;
 		FVector Normal;   // away from the part
 		double DistanceM; // of the point from the skin, negative inside
+		bool bPastEnd;    // the point lies beyond one of the open ends
 	};
 
 	/**

@@ -22,6 +22,7 @@ namespace
 	constexpr double GripDamping = 600;       // N*s/m
 	constexpr double SlipShare = 0.8;         // of what it can hold, a hand still holds while it slides
 	constexpr double OpenAt = 0.05;           // how far fingers can be pulled off the skin before they let go, m
+	constexpr double MostLedge = 0.05;        // the biggest step a sliding hand can take from one part to the next, m
 	constexpr double SlideSpeed = 3;          // a hand that is dragged along faster than this comes off, m/s
 	constexpr double ClaspReach = 0.35;       // how near each other hands have to be to clasp, m
 	constexpr double ClaspGain = 1.25;        // how much more clasped hands hold
@@ -199,7 +200,12 @@ bool AAthlete::KeepHold(int32 Side, float DeltaSeconds)
 		}
 		int32 Part = HeldParts[Side];
 		FVector Spot = Held.GetLocation() + Along.GetSafeNormal() * Slid * SimUnits::CmPerM;
+		const FVector Dragged = Spot;
 		const FVector Normal = WrapTarget->FindSkin(Spot, Part);
+		if (FVector::Dist(Spot, Dragged) > MostLedge * SimUnits::CmPerM)
+		{
+			return false; // no skin near enough to slide on to
+		}
 		const FTransform Frame = FTransform(FRotationMatrix::MakeFromXY(Normal, Hand - Spot).ToQuat(), Spot).GetRelativeTransform(WrapTarget->Parts[Part]->GetComponentTransform());
 		if (Part != HeldParts[Side])
 		{
@@ -225,11 +231,13 @@ FVector AAthlete::FindSkin(FVector& Spot, int32& Part) const
 {
 	// Where parts overlap, the skin is the outermost of them, so step out of one after the other.
 	const int32 From = Part;
+	// The open end of a part is skin only where no other part goes on. The hips are a little wider than the thigh, so without this
+	// their rim would be nearer than the thigh to a hand that has just slid past it, and would catch it.
+	auto Far = [](const FSkinSpot& Skin) { return Skin.DistanceM + (Skin.bPastEnd ? MostLedge : 0); };
 	FVector Normal = FVector::UpVector;
 	for (int32 Try = 0; Try < 3; ++Try)
 	{
-		FSkinSpot Nearest;
-		Nearest.DistanceM = UE_BIG_NUMBER;
+		FSkinSpot Nearest{FVector::ZeroVector, FVector::UpVector, UE_BIG_NUMBER, false};
 		for (int32 Index = 0; Index < Count; ++Index)
 		{
 			// A hand slides along an arm or over trunk and legs, but never on to a head or a hand, or from an arm to the ribs beside it.
@@ -238,7 +246,7 @@ FVector AAthlete::FindSkin(FVector& Spot, int32& Part) const
 				continue;
 			}
 			const FSkinSpot Here = NearestSkin(Segments()[Index], Parts[Index]->GetComponentTransform().InverseTransformPositionNoScale(Spot) * SimUnits::MPerCm);
-			if (Here.DistanceM < Nearest.DistanceM)
+			if (Far(Here) < Far(Nearest))
 			{
 				Nearest = Here;
 				Part = Index;
