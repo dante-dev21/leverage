@@ -36,6 +36,8 @@
 
 **17. Sounds are made in code,** like the looks (decision 13): `SoundCraft` works out every wave when the game starts. Nothing to license, nothing binary to merge.
 
+**18. Not for sale.** The game is a hobby project and will not be sold (24 December 2026). Motion recordings whose terms allow only non-commercial use may therefore be used, but are not put into the repository unless their terms allow that too. Decision 4 stays, because the repository is public.
+
 ## Open
 
 **A. How the body moves.** Muscle-driven poses from animation (Physics Control plugin, already enabled), or trained movement policies (Learning Agents plugin, experimental). Standing, stepping and running use neither (decisions 12 and 14). Keep working on the unhelped runner first, and fall back on these if it cannot get there.
