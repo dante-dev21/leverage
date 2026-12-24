@@ -64,28 +64,28 @@ What comes of it. Measure again with `lev.MeasureRun 60` and `lev.MeasureWeave 6
 
 | | 30 fps | 60 fps | 120 fps |
 |---|---|---|---|
-| Top speed | 5.6 to 5.7 m/s, but fell once of 4 | 5.6 to 6.0 m/s | 6.1 to 6.2 m/s |
-| Reaches 4 m/s after | 0.9 s | 0.7 s | 0.7 s |
-| Turns 45 / 90 / 180 degrees at full speed in about | 0.5 / 1.2 / 1.4 s | 0.5 / 1.0 / 1.4 s | 0.5 / 1.2 / 1.3 s |
-| Stops from full speed within | 2.1 to 2.7 m, but fell once of 4 | 2.3 to 2.5 m | 2.7 to 2.9 m |
-| Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction | 20 | 2 | 1 |
-| Fell in 16 drills with the pads down | 1 | 0 | 0 |
-| Falls while changing direction at random all the time | every 47 s | every 395 s, but every 96 s in another 40 tries | none in 200 s |
+| Top speed, of 12 runs each | 5.1 to 5.9 m/s, but fell twice | 5.6 to 6.0 m/s | 6.0 to 6.2 m/s |
+| Reaches 4 m/s after | 0.9 to 1.0 s | 0.7 s | 0.7 s |
+| Turns 45 / 90 / 180 degrees at full speed in about | 0.5 / 1.1 / 1.4 s | 0.5 / 1.2 / 1.4 s | 0.5 / 1.2 / 1.4 s |
+| Stops from full speed within | 1.8 to 3.6 m, but fell once of 12 | 2.6 to 3.2 m | 2.6 to 2.9 m |
+| Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction. Three rounds | 7, 17 and 12 | 2, 4 and 5 | 1, 3 and 2 |
+| Fell in 16 drills with the pads down. Three rounds | 0, 0 and 0 | 0, 0 and 0 | 0, 0 and 0 |
+| Falls while changing direction at random all the time | every 52 s | every 97 s, and every 197 s in another 40 tries | every 64 s |
 
 How soon he answers a key at 60 fps, from `lev.MeasureAnswer 60`. The middle one of eight tries, in milliseconds after the key:
 
 | | 1 m/s changed | Half done | Nearly done |
 |---|---|---|---|
-| Cut 45 degrees | 217 | 500 | 967 |
-| Cut 90 degrees | 233 | 833 | 1650 |
-| Turn back | 167 | 950 | 2100 |
-| Stop | 150 | 450 | 867 |
+| Cut 45 degrees | 200 | 483 | 1067 |
+| Cut 90 degrees | 183 | 833 | 1650 |
+| Turn back | 167 | 933 | 2217 |
+| Stop | 167 | 417 | 933 |
 
 What made him slow was mostly his legs, not a delay: a long last push with the leg far behind, where only the toes still press, and the inside foot landing on the wrong side in a cut. When speeding up he now takes shorter steps, pushes from early in the step, and plans with more of the grip. In a cut he plans with a little more grip. A 90 degree cut is still slow. Larger changes made him faster there, and made him fall.
 
 A change that should not matter at all moves the falls by two or three, so compare more than one run before believing a difference that small.
 
-The planted foot still slides at 0.6 to 1.3 m/s at full speed, and at half that when jogging. A real one hardly slides at all.
+The planted foot still slides at 0.6 to 1.2 m/s at full speed, and at half that when jogging. At 30 fps it is 0.9 to 2.6 m/s. A real one hardly slides at all.
 
 **Looking.** The head turns first: a runner looks where the player wants to go, someone who waits or chases the ball carrier looks at him. The neck answers the movement of the chest, so the gaze stays level while the body rocks under it. Within 2 m of an opponent, on whichever side, or while he catches himself with a step, he braces his neck instead. Measure with `lev.MeasureAnswer 60`. Looking is only a pose: what he sees changes nothing that he does.
 
@@ -101,21 +101,25 @@ What comes of it at 60 fps, ten tries each. Measure again with `lev.MeasureStiff
 
 | Tackler thrown at a standing carrier | Got hold, of 10 | Carrier went down, of 10 |
 |---|---|---|
-| Free side, 1 m/s | 10, 3 | 0, 1 |
-| Free side, 2 m/s | 10, 8 | 10, 9 |
+| Free side, 1 m/s | 10, 3 | 0, 2 |
+| Free side, 2 m/s | 10, 10 | 9, 9 |
 | Free side, 3 m/s | 10, 10 | 10, 10 |
-| Free side, 4 m/s | 10, 10 | 10, 9 |
-| Front, 1 m/s | 10, 10 | 1, 0 |
-| Front, 2 to 4 m/s | 10, 10 | 9 to 10, 9 to 10 |
+| Free side, 4 m/s | 10, 10 | 10, 10 |
+| Front, 1 m/s | 10, 10 | 0, 2 |
+| Front, 2 to 4 m/s | 10, 10 | 10, 9 to 10 |
 
 | Computer's defender against a runner, starting this far ahead of him and 2.5 m to the side | Got hold, of 10 | Carrier went down, of 10 | Carried, m |
 |---|---|---|---|
-| Free side, 2.0 m | 10, 3 | 10, 3 | 4.6, 12.7 |
-| Free side, 2.5 m | 10, 9 | 10, 8 | 5.1, 7.7 |
-| Free side, 3.5 m | 10, 10 | 10, 10 | 4.2, 4.0 |
-| Free side, 5.0 m | 10, 10 | 9, 10 | 5.2, 4.2 |
+| Free side, 2.0 m | 9, 7 | 8, 7 | 6.8, 8.0 |
+| Free side, 2.5 m | 9, 7 | 8, 7 | 6.9, 8.3 |
+| Free side, 3.5 m | 10, 10 | 9, 10 | 5.0, 3.9 |
+| Free side, 5.0 m | 10, 10 | 10, 10 | 4.1, 4.0 |
+| Ball side, 2.0 m | 10, 10 | 6, 6 | 7.9, 8.1 |
+| Ball side, 2.5 m | 10, 7 | 9, 5 | 6.0, 11.4 |
+| Ball side, 3.5 m | 9, 10 | 10, 10 | 4.4, 4.1 |
+| Ball side, 5.0 m | 10, 10 | 10, 9 | 4.5, 5.7 |
 
-So it saves him from a slow tackler and from one who comes at an angle from beside him, and not from one who comes straight at him. Someone who gets hold of the arm still pulls him in. At 30 fps it comes too late to help much.
+So it keeps off a slow tackler. Against one who comes at an angle from beside him it gains a metre or so on average, which ten tries cannot tell from chance, and against one who comes straight at him it gains nothing. It ought to do more than that. Someone who gets hold of the arm still pulls him in. At 30 fps it comes too late to help much.
 
 **Wrapping up.** While a player means to wrap, his arms go wide around the nearest opponent in front of him and close behind his back: around the waist, or around the hips and thighs when his pads are low. A hand or forearm closes only on what it has really touched and is still against. It takes hold of an arm only when that arm has stopped it for a moment. Both arms then pull in with their own muscles. A hand that comes off needs half a second before it can close again. A tackler who falls hangs on, and for two seconds keeps reaching for the one he was already reaching for, whichever way he lands. After that he only keeps the hold he has.
 
@@ -134,7 +138,7 @@ How much a hand can hold depends on what it holds. The most is half of the grip 
 
 Hands that meet on the far side of him, no more than 35 cm apart, clasp and hold a quarter more. All of these are estimates, set so that the computer against itself still scores in more than a third of its carries. No measurement of real tackles is behind them. `HoldShare` in `AthleteGrip.cpp` has them all.
 
-`lev.MeasureGrips` follows every hand while the computer plays itself. In four matches 30 of 38 holds slipped before they ended, and half of them lasted longer than 0.3 to 0.5 s, depending on the match. Before hands could slip that was 0.02 to 0.3 s. Only 7 of the 38 slid on to another part, most of them between hips, waist and chest. Mostly the two go down, or the hand comes off, before it gets that far.
+`lev.MeasureGrips` follows every hand while the computer plays itself. In four matches 31 of 38 holds slipped before they ended, and half of them lasted longer than 0.3 to 0.5 s, depending on the match. Before hands could slip that was 0.02 to 0.3 s. Only 8 of the 38 slid on to another part, most of them between hips, waist and chest. Mostly the two go down, or the hand comes off, before it gets that far.
 
 **Pads and flesh.** Where two athletes hit each other, they give a little. `AthletePads.cpp` works out in every physics step how far a damped spring of the stiffness of pads and flesh would let two parts sink into each other, and asks the contact solver for that instead of for no overlap at all. The solver still does the pushing, so a contact can only push and keeps its friction. In head-on hits at 10 to 12 m/s the chests sink 4 to 5 cm into each other, and no other two parts with pads sink in deeper. The solver pushes two parts apart by no more than 4.2 cm in one step, and the pads have to reckon with that: before they did, heads sank up to 14 cm into each other at 12 m/s. The ground, the ball, hands and forearms stay as hard as they were. Chaos has soft contacts of its own, but in 5.9 they are unfinished: parts sink in and nothing pushes back. Stiffness and damping are estimates. One tackler thrown at a standing carrier, once each, with `lev.MeasureHits`. `lev.Pads 0` takes the pads off, for the rows without them:
 
@@ -155,18 +159,18 @@ What comes of it, with a standing carrier, at 30, 60 and 120 fps. Measure again 
 
 | Carrier shoved from eight sides | Fell, of 48 | Lost the ball, of 48 |
 |---|---|---|
-| 60 Ns | 1 | 0 |
+| 60 Ns | 0 | 0 |
 | 120 Ns | 11 | 0 |
-| 180 Ns | 39 | 0 |
-| 250 Ns | 48 | 3 |
+| 180 Ns | 48 | 1 |
+| 250 Ns | 48 | 1 |
 | 350 Ns | 48 | 3 |
 
 | Tackler thrown at him from 1.3 m | Got hold, of 36 | Carrier went down, of 36 | Lost the ball, of 36 |
 |---|---|---|---|
-| 1 m/s | 36 | 4 | 0 |
-| 2 m/s | 36 | 32 | 2 |
+| 1 m/s | 36 | 0 | 0 |
+| 2 m/s | 36 | 31 | 0 |
 | 3 m/s | 36 | 36 | 0 |
-| 4 m/s | 36 | 36 | 5 |
+| 4 m/s | 36 | 36 | 7 |
 
 **Blocking.** `AthleteBlock.cpp`. A player who means to block (`bBlock`) turns to the nearest opponent in front of him, with a wide base and bent hips, and moves in short steps. There is no help in it at all, touching someone or not.
 
@@ -179,12 +183,14 @@ Three seconds of driving against someone of the same size, from the moment they 
 
 | | Frame rate | The blocker gains | Still up after it: blocker, other |
 |---|---|---|---|
-| Blocker low, other tall | 30 | 1.56 m | 1 and 2 of 6 |
-| Blocker low, other tall | 60 | 1.59 m | 0 and 6 of 6 |
-| Blocker low, other tall | 120 | 1.55 m | 3 and 6 of 6 |
-| Both half low | 60 | 0.32 m | 6 and 6 of 6 |
+| Blocker low, other tall | 30 | 1.62 m | 0 and 2 of 6 |
+| Blocker low, other tall | 60 | 1.72 m | 1 and 4 of 6 |
+| Blocker low, other tall | 120 | 1.51 m | 2 and 5 of 6 |
+| Both half low | 30 | 0.28 m | 5 and 4 of 6 |
+| Both half low | 60 | 0.33 m | 6 and 4 of 6 |
+| Both half low | 120 | 0.29 m | 6 and 6 of 6 |
 
-So the low man wins the ground, and then usually falls forward after about four seconds of play. In the drill, played by the computer against itself, the rusher reached the spot in 19 of 48 tries: 4 of 16 at 30 fps, 7 at 60 and 8 at 120.
+So the low man wins the ground, and then usually falls forward within three seconds of driving. In the drill, played by the computer against itself, the rusher reached the spot in 36 of 96 tries: 13 of 32 at 30 fps, 11 at 60 and 12 at 120. He was put down in 52, and the blocker fell in 26. Measure again with `lev.MeasureDrill 4 1 60`.
 
 ### What the numbers are based on
 
@@ -232,8 +238,8 @@ A low player leans further and pushes lower, so they win against an equal oppone
 | On the run, legs pass through each other, and hands and forearms through the thighs and hips | He never trips over his own feet | Finer steering of the swinging leg |
 | Running tops out near 6 m/s | Slower than a real ball carrier, who reaches 8 to 9 | A stronger, longer stride |
 | The ball's air forces are worked out once per frame | A throw flies a little differently at another frame rate | Working them out in every physics step |
-| A blocker moves sideways slowly: 0.25 to 0.49 m in the first 1.2 s | A quick rusher gets around him. At 30 fps his feet came within 4 cm of each other, so he may still trip | Better sideways steps |
-| A blocker who drives a tall man back falls forward after about four seconds | He wins the ground but not always the play | Bringing his feet along faster |
+| A blocker moves sideways slowly: 0.4 to 0.5 m in the first 1.2 s | A quick rusher gets around him | Better sideways steps |
+| A blocker who drives a tall man back usually falls forward within three seconds | He wins the ground but not always the play | Bringing his feet along faster |
 | A blocker does not grab, and a rusher has no move with his hands to get rid of the blocker's | Rushing is through him or around him | A hand swipe |
 | The capsule player is one rigid shape | No arms, legs or bending. Tackles look like colliding posts | `AAthlete`, in the football lab too |
 | Getting up is a fixed order of parts, and he does not step over or push off other players | It fails more often than a person's would, and always looks much the same | More ways to get up |
@@ -267,7 +273,7 @@ A low player leans further and pushes lower, so they win against an equal oppone
 
 `Leverage.Physics.*` checks outcomes: a low player drives back an equal opponent, a heavier tackler takes away more speed, a wrapped runner loses ground, more so when he is held low, running alone never causes a fumble but ripping the ball out does, a throw carries a realistic distance, and a spiral holds its line while an unspun ball tumbles.
 
-`Leverage.Block.*` runs at 30, 60 and 120 fps. The lower of two equal athletes gains ground and both stay up for it, a blocker who shuffles right and left turns back within a second and stays up, nobody gets any help, a rusher with nobody in front of him gets there in time, and in the drill, all three rates together, both sides win their share. He also has to get at least 0.3 m to each side, and his feet never cross.
+`Leverage.Block.*` runs at 30, 60 and 120 fps. The lower of two equal athletes gains ground and both stay up for it, a blocker who shuffles right and left turns back within a second and stays up, nobody gets any help while both are up, a rusher with nobody in front of him gets there in time, and in the drill, all three rates together, both sides win their share. He also has to get at least 0.3 m to each side, and his feet never cross.
 
 `Leverage.Show.*` checks that every sound is clean, that watching, sound and replays change nothing in the physics, that the game goes on soon after the whistle, that one blow makes one sound, and that a replay shows, in slow motion, the hit that led to the tackle and the moment he is down, also after an escape, a long struggle or no hit at all.
 
