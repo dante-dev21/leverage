@@ -84,6 +84,8 @@ public:
 	/** Any push on the body that did not come through its joints or from touching something, averaged over the last frame. Zero means every step is real. */
 	FVector HelpForceN() const { return HelpN; }
 	FVector HelpTorqueNm() const { return HelpNm; }
+	/** The push of lev.Push, on all of the body, over the last frame. It comes from nowhere, and is not in HelpForceN. */
+	FVector PushForceN() const { return PushedN; }
 	/** What the leg on the ground works to push the body with on the run. Zero in the air and once he falls. */
 	FVector LegPushN() const { return LegN; }
 
@@ -233,6 +235,10 @@ private:
 	void TurnHeading(const FVector2D& Velocity, float DeltaSeconds);
 	/** The change of speed the player wants, no more than muscle and grip allow. m/s^2 */
 	FVector2D WantedAcceleration(const FVector2D& Velocity) const;
+	/** The push of lev.Push, which comes on top of what the legs do. Works out how hard it is now, and does it. */
+	void PushOn(const FVector2D& Velocity, float DeltaSeconds);
+	/** Until another athlete could touch him, if both go on as they do. */
+	double SecondsToMeeting() const;
 	/** Moves the gait on: which foot is down, which is in the air, and when that changes. */
 	void Stride(const FSense& Body, const FVector2D& Acceleration, float DeltaSeconds);
 	double SecondsToLanding(int32 Side) const;
@@ -309,6 +315,7 @@ private:
 	FVector HelpN = FVector::ZeroVector;
 	FVector HelpNm = FVector::ZeroVector;
 	FVector LegN = FVector::ZeroVector;
+	FVector PushedN = FVector::ZeroVector;
 
 	FVector Heading = FVector::ForwardVector;
 	int32 Steps = 0;
@@ -376,6 +383,7 @@ private:
 	double Lifted = 0; // how hard the ground holds the body up, m/s^2
 	FVector2D Placing = FVector2D::ZeroVector; // acceleration to put the next foot down for, m/s^2
 	FVector2D RunLean = FVector2D::ZeroVector;
+	FVector2D Pushing = FVector2D::ZeroVector; // see PushOn, m/s^2
 	float RideHeight = 1.f; // of the pelvis, m
 
 	// Posture.
