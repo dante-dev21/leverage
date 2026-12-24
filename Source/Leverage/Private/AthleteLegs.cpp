@@ -412,7 +412,7 @@ void AAthlete::PoseUpright(const FSense& Body, float DeltaSeconds)
 
 	AimJoint(Abdomen, LowBendDeg * 0.5 * Low, 0);
 	AimJoint(Chest, LowBendDeg * 0.5 * Low, 0);
-	LookAround(DeltaSeconds);
+	LookAround(DeltaSeconds, -LowBendDeg * 0.5 * Low);
 }
 
 void AAthlete::PoseFall(float DeltaSeconds)

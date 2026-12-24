@@ -193,8 +193,8 @@ private:
 	// Head, trunk and free arms, in AthletePosture.cpp.
 	/** The nearest other athlete he can see, whichever way he faces. */
 	const AAthlete* FindOpponent() const;
-	/** Turns the head to where he wants to go, or to the opponent, and keeps the gaze level while the body moves under it. */
-	void LookAround(float DeltaSeconds);
+	/** Turns the head to where he wants to go, or to the opponent, and keeps the gaze level while the body moves under it. BracedDeg is how he bends the neck when he braces it. */
+	void LookAround(float DeltaSeconds, double BracedDeg);
 	/** Feels how far apart the legs are, and works out how far that turns the shoulders one way and the hips the other. */
 	void FeelStride(float DeltaSeconds);
 	void PoseTrunk();

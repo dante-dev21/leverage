@@ -366,7 +366,7 @@ void AAthlete::Run(const FSense& Body, float DeltaSeconds)
 	}
 	Drive(Body, Acceleration, SwingNm, DeltaSeconds);
 	PoseTrunk();
-	LookAround(DeltaSeconds);
+	LookAround(DeltaSeconds, -10);
 }
 
 void AAthlete::TurnJoint(int32 Index, const FVector& TorqueNm)

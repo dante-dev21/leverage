@@ -14,7 +14,7 @@ Two bodies exist side by side. `AAthlete` is the realistic jointed body that pla
 
 **Stepping.** When the capture point stays outside the feet for 0.1 s, the body swings a leg to where the capture point will be when the foot lands. It can take several steps. Once steady, it shifts its weight and brings its feet back together.
 
-**Waiting.** Someone who stands and sees an opponent on his feet within 25 m gets ready: knees and hips bend, the hips drop by 4 cm, the hands come up in front, and he shifts his weight from foot to foot now and then. The lower stance also catches shoves with fewer steps than the straight one.
+**Waiting.** Someone who stands and sees an opponent on his feet, 2 to 25 m away, gets ready: knees and hips bend, the hips drop by 4 cm, the hands come up in front unless he has the ball, and he shifts his weight from foot to foot now and then. The lower stance also catches shoves with fewer steps than the straight one.
 
 **Getting low.** With the pads down, a standing body holds its hips 15 cm lower and bends its trunk forward.
 
@@ -63,7 +63,7 @@ A change that should not matter at all moves the falls by two or three, so compa
 
 The planted foot still slides at 0.6 to 1.1 m/s at full speed, and at half that when jogging. A real one hardly slides at all.
 
-**Looking.** The head turns first: a runner looks where the player wants to go, someone who waits or chases the ball carrier looks at him. The neck answers the movement of the chest, so the gaze stays level while the body rocks under it. Measure with `lev.MeasureAnswer 60`. Looking is only a pose: what he sees changes nothing that he does.
+**Looking.** The head turns first: a runner looks where the player wants to go, someone who waits or chases the ball carrier looks at him. The neck answers the movement of the chest, so the gaze stays level while the body rocks under it. Within 2 m of an opponent, or while he catches himself with a step, he braces his neck instead. Measure with `lev.MeasureAnswer 60`. Looking is only a pose: what he sees changes nothing that he does.
 
 **Reaching.** An arm that goes for something solves where its shoulder and elbow have to be for the hand to get there, and its muscles pull it to that pose. Nothing moves the hand itself. Free hands come up in front when someone comes closer than about a metre. A ball carrier keeps his free arm up against anyone that near.
 

@@ -31,14 +31,13 @@ namespace
 	constexpr double LeadMost = 0.3;       // rad
 	constexpr double LeadRate = 12;        // 1/s
 	constexpr double TrunkDamping = 0.1;   // seconds
-	constexpr double SteadyDeg = 12;       // between the chest and where it should lean. Beyond that he starts to stiffen up
-	constexpr double StiffDeg = 27;
+	constexpr double SteadyDeg = 8;        // between the chest and where it should lean. Beyond that he starts to stiffen up
+	constexpr double StiffDeg = 23;
 	constexpr double HeldShare = 0.3;      // of the usual movement, while he touches or holds someone
 	constexpr double BallShare = 0.75;     // the arm with the ball does not swing
 	constexpr double LowShare = 0.5;       // with the pads all the way down
-	constexpr double EasyShare = 0.4;      // of the usual movement, when hardly trying
-	constexpr double StartPower = 1.4;     // times harder when setting off
-	constexpr double StartMps = 4;
+	constexpr double EasyShare = 0.1;      // of the usual movement, when hardly trying
+	constexpr double SmoothSeconds = 0.023; // with longer frames he answers late, so he moves less
 
 	// Free arms on the run, degrees
 	constexpr double ArmSwing = 32;        // for every radian between the thighs
@@ -49,10 +48,13 @@ namespace
 	constexpr double ArmIn = 10;           // so that the hands come in front of the body
 	constexpr double ElbowBend = -90;
 	constexpr double ElbowSwing = 0.35;    // more bent in front, less behind
+	constexpr double StartPower = 1.25;    // times harder when setting off
+	constexpr double StartMps = 4;
 	constexpr double ArmDamping = 0.06;    // seconds
 	constexpr double ArmAhead = 0.1;       // that the arm needs to answer, seconds
 
 	// Waiting for an opponent
+	constexpr double ReadyFromM = 2;       // closer than that he gets ready for contact instead
 	constexpr float ReadyRate = 2;         // 1/s
 	constexpr double ReadyLow = 0.25;      // of the way down with the pads
 	constexpr double ReadyTiltDeg = 4;     // of the hips
@@ -82,7 +84,7 @@ const AAthlete* AAthlete::FindOpponent() const
 	return Nearest;
 }
 
-void AAthlete::LookAround(float DeltaSeconds)
+void AAthlete::LookAround(float DeltaSeconds, double BracedDeg)
 {
 	const double Facing = Heading.HeadingAngle();
 	const double Turned = FMath::FindDeltaAngleRadians(LastFacing, Facing);
@@ -113,6 +115,13 @@ void AAthlete::LookAround(float DeltaSeconds)
 	GazeAside = FMath::FInterpConstantTo(FMath::UnwindRadians(GazeAside - Turned), Aside, DeltaSeconds, GazeRate);
 	GazeLow = FMath::FInterpConstantTo(GazeLow, Down, DeltaSeconds, GazeDownRate);
 
+	// Up close, or while he catches himself, he braces his neck.
+	const bool bClose = Other && FVector::Dist2D(Other->CentreOfMass(), CentreOfMass()) < ReadyFromM * SimUnits::CmPerM;
+	if (bAlert || bClose || InTouch > 0.f)
+	{
+		AimJoint(Head, BracedDeg, 0);
+		return;
+	}
 	// The gaze stays level while the chest moves under it, so aim from where the chest will be once the neck has answered.
 	const FQuat Gaze = TurnedBy(Facing + GazeAside) * FQuat(FVector::RightVector, GazeLow);
 	const FQuat ChestThen = FQuat::MakeFromRotationVector(Parts[Chest]->GetPhysicsAngularVelocityInRadians() * (NeckDamping + 0.5 * DeltaSeconds)) * ChestNow;
@@ -124,12 +133,9 @@ void AAthlete::FeelStride(float DeltaSeconds)
 	LeftAhead = FMath::DegreesToRadians(BendDeg(ThighR) - BendDeg(ThighL));
 	LeftAheadRate = FVector::DotProduct(Parts[ThighR]->GetPhysicsAngularVelocityInRadians() - Parts[ThighL]->GetPhysicsAngularVelocityInRadians(), Parts[Pelvis]->GetRightVector());
 
-	// Arms and shoulders work hardest when he sets off, and less when he jogs.
-	const double Speed = CentreOfMassVelocity().Size2D() * SimUnits::MPerCm;
-	Vigour = FMath::Lerp(EasyShare, 1.0, FMath::Min(1.0, Intent.Move.Size2D()) * FMath::Lerp(StartPower, 1.0, FMath::Min(1.0, Speed / StartMps)));
-	// Someone who is thrown off balance stiffens up.
+	// Arms and shoulders work less when he jogs, and someone who is thrown off balance stiffens up.
 	const double Off = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Parts[Chest]->GetUpVector(), FVector(RunLean, 1).GetSafeNormal()), -1.0, 1.0)));
-	Vigour *= 1 - FMath::SmoothStep(SteadyDeg, StiffDeg, Off);
+	Vigour = FMath::Lerp(EasyShare, 1.0, FMath::Min(1.0, Intent.Move.Size2D())) * (1 - FMath::SmoothStep(SteadyDeg, StiffDeg, Off)) * FMath::Min(1.0, SmoothSeconds / DeltaSeconds);
 	TwistShare = Vigour * (InTouch > 0.f || WrapTarget.IsValid() ? HeldShare : 1) * (Ball ? BallShare : 1) * FMath::Lerp(1.0, LowShare, FMath::Clamp(static_cast<double>(Intent.PadLevel), 0.0, 1.0));
 
 	// The hips go forward a little with each leg and the shoulders go the other way. Into a turn the shoulders go first.
@@ -152,8 +158,10 @@ void AAthlete::PoseTrunk()
 
 void AAthlete::SwingArm(int32 Side)
 {
-	// Each arm goes forward with the leg on the other side, which keeps the body from twisting.
-	const double Forward = FMath::Clamp((LeftAhead + LeftAheadRate * ArmAhead) * Outward[Side] * ArmSwing * Vigour, ArmBackMost, ArmForwardMost);
+	// Each arm goes forward with the leg on the other side, which keeps the body from twisting. It swings hardest when he sets off.
+	const double Speed = CentreOfMassVelocity().Size2D() * SimUnits::MPerCm;
+	const double Power = Vigour * FMath::Lerp(StartPower, 1.0, FMath::Min(1.0, Speed / StartMps));
+	const double Forward = FMath::Clamp((LeftAhead + LeftAheadRate * ArmAhead) * Outward[Side] * ArmSwing * Power, ArmBackMost, ArmForwardMost);
 	const FVector Rest(FMath::DegreesToRadians(ArmOut * Outward[Side]), 0, FMath::DegreesToRadians(-ArmIn * Outward[Side]));
 	AimJoint(UpperArms[Side], FQuat(FVector::RightVector, FMath::DegreesToRadians(ArmMiddle - Forward)) * FQuat::MakeFromRotationVector(Rest), 1, ArmDamping);
 	AimJoint(Forearms[Side], FQuat(FVector::RightVector, FMath::DegreesToRadians(ElbowBend - ElbowSwing * Forward)), 1, ArmDamping);
@@ -163,7 +171,7 @@ void AAthlete::SwingArm(int32 Side)
 AAthlete::FReadyStance AAthlete::GetReady(float DeltaSeconds)
 {
 	const AAthlete* Other = FindOpponent();
-	const bool bWaits = Other && Other->bUp;
+	const bool bWaits = Other && Other->bUp && FVector::Dist2D(Other->CentreOfMass(), CentreOfMass()) > ReadyFromM * SimUnits::CmPerM;
 	// Nobody changes his stance while he is busy keeping his balance.
 	if (!bAlert)
 	{
