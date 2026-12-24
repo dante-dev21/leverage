@@ -24,6 +24,8 @@ namespace
 		FRotator Facing;
 		double Clock = 0;
 		double MostHelp = 0;
+		double PushOnceUp = 0; // help that he gets as soon as he is up again, N
+		double TurnOnceUp = 0; // and N·m
 		bool bFell = false;
 		TArray<FString> Lines;
 
@@ -47,6 +49,7 @@ namespace
 			// From here on he wants to get up.
 			Athlete->Intent.Move = Direction(Random.FRandRange(-180.f, 180.f));
 			Clock = 0;
+			PushOnceUp = TurnOnceUp = 0;
 			Lines.Reset();
 		}
 
@@ -73,6 +76,8 @@ namespace
 				++GFrameCounter;
 				Clock += 1.0 / Rate;
 				MostHelp = FMath::Max(MostHelp, Athlete->IsUp() ? 0 : Athlete->HelpForceN().Size() + Athlete->HelpTorqueNm().Size());
+				PushOnceUp = FMath::Max(PushOnceUp, Athlete->IsUp() ? Athlete->HelpForceN().Size() : 0);
+				TurnOnceUp = FMath::Max(TurnOnceUp, Athlete->IsUp() ? Athlete->HelpTorqueNm().Size() : 0);
 				Record();
 				if (Until())
 				{
@@ -90,7 +95,7 @@ namespace
 		const int32 First = Args.Num() > 2 && Args[2].IsNumeric() ? FCString::Atoi(*Args[2]) : 0;
 		TArray<double> All;
 		int32 Falls = 0;
-		double MostHelp = 0;
+		double MostHelp = 0, PushOnceUp = 0, TurnOnceUp = 0;
 		for (int32 Way = 0; Way < 4; ++Way)
 		{
 			FString Line;
@@ -120,6 +125,8 @@ namespace
 					}
 				}
 				MostHelp = FMath::Max(MostHelp, Drill.MostHelp);
+				PushOnceUp = FMath::Max(PushOnceUp, Drill.PushOnceUp);
+				TurnOnceUp = FMath::Max(TurnOnceUp, Drill.TurnOnceUp);
 			}
 			Falls += Fell;
 			UE_LOG(LogTemp, Display, TEXT("MEASURE %.0f fps %s: %d of %d up within 5 s |%s"), Rate, Ways[Way], Up, Fell, *Line);
@@ -131,7 +138,7 @@ namespace
 			In3 += Took <= 3;
 			In5 += Took <= 5;
 		}
-		UE_LOG(LogTemp, Display, TEXT("MEASURE %.0f fps all: of %d falls %d up within 3 s, %d within 5 s, %d within 8 s, middle %.1f s, most help while down %.1f"), Rate, Falls, In3, In5, All.Num(), All.IsEmpty() ? 0.0 : All[All.Num() / 2], MostHelp);
+		UE_LOG(LogTemp, Display, TEXT("MEASURE %.0f fps all: of %d falls %d up within 3 s, %d within 5 s, %d within 8 s, middle %.1f s, most help while down %.1f, and in the 1.5 s after he is up %.0f N and %.0f Nm"), Rate, Falls, In3, In5, All.Num(), All.IsEmpty() ? 0.0 : All[All.Num() / 2], MostHelp, PushOnceUp, TurnOnceUp);
 		if (Args.Num() > 0 && Args.Last() == TEXT("quit"))
 		{
 			FPlatformMisc::RequestExit(true);

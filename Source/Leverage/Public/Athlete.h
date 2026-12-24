@@ -53,6 +53,10 @@ public:
 	FVector2D BalanceError() const { return Balance; }
 	double BendDeg(BodyPlan::ESegment Segment) const;
 	UPrimitiveComponent* GetPart(BodyPlan::ESegment Segment) const { return Parts[Segment]; }
+	/** How far he has come with getting up: 0 when he does not try, then 1 to 5 for the parts of it. */
+	int32 RisePart() const { return static_cast<int32>(Rising); }
+	/** What a joint pushes its bone with while he gets up, besides holding a pose. N·m, and zero at any other time. */
+	const FVector& WorkingNm(BodyPlan::ESegment Segment) const { return Working[Segment]; }
 
 	/** Tucks the ball under the nearer free arm. It stays there until something pulls it away harder than the ball grip. */
 	bool TakeBall(AFootball* InBall);
@@ -138,9 +142,9 @@ private:
 	 * Aims the muscles of one joint at a rotation relative to its parent, kept inside the joint's range.
 	 * Activation scales strength and stiffness. Damping is how strongly the joint resists moving, in seconds of stiffness.
 	 * Tension scales only the stiffness: a joint held with the muscles on both sides gives less, but is no stronger.
-	 * Used is what TurnJoint already asks of the same muscles.
+	 * Most is what the pose may take at most, for muscles that have other work as well.
 	 */
-	void AimJoint(int32 Index, const FQuat& Relative, double Activation = 1, double Damping = DampingTime, double Tension = 1, double UsedNm = 0);
+	void AimJoint(int32 Index, const FQuat& Relative, double Activation = 1, double Damping = DampingTime, double Tension = 1, double MostNm = UE_BIG_NUMBER);
 	void AimJoint(int32 Index, double BendDeg, double SideDeg, double Activation = 1);
 	::Balance::FLegPose SolveLeg(const FVector& Hip, const FVector& Ankle) const;
 	/** Poses a leg in the air so its ankle reaches a place. */
@@ -371,6 +375,8 @@ private:
 	// Getting up.
 	ERise Rising = ERise::Lying;
 	float RiseTime = 0.f;    // in this part of it
+	float Unasked = 0.f;     // without a direction while he is down, seconds
+	FVector Working[BodyPlan::Count]; // see WorkingNm
 	int32 RiseSide = 0;      // the side that leads: the shoulder that rolls over, the foot that comes under first
 	double RiseHeight = 0;   // of the pelvis, that the limbs work towards, m
 	double RiseTilt = 0;     // of the pelvis, rad
