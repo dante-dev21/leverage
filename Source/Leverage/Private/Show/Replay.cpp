@@ -89,12 +89,15 @@ void AReplay::Record(const AAthlete* const (&Players)[2], const AFootball* Ball,
 	Frame.Ball = Ball->GetActorTransform();
 }
 
-void AReplay::Mark(const FVector& Where, float Weight)
+void AReplay::Mark(const FVector& Where, float Weight, float Ago)
 {
+	const double Then = Now - Ago;
+	// Bodies that come to rest after the whistle can hit each other harder than in the tackle.
+	const bool bTooLate = Ended >= 0 && Then > Ended - UE_KINDA_SMALL_NUMBER;
 	// He may have shaken off a hard hit and gone down in a softer one later.
-	if (Weight > MarkedWeight * FMath::Pow(0.5, (Now - Marked) / HalfSeconds))
+	if (!bTooLate && Weight > MarkedWeight * FMath::Pow(0.5, (Then - Marked) / HalfSeconds))
 	{
-		Marked = Now;
+		Marked = Then;
 		MarkedAt = Where;
 		MarkedWeight = Weight;
 	}
@@ -129,7 +132,7 @@ bool AReplay::FindStart()
 
 bool AReplay::Start(AAthlete* const (&Players)[2], AFootball* Ball)
 {
-	if (Frames.Num() < 2 || Marked < 0 || Ended < 0)
+	if (Frames.Num() < 2 || Ended < 0)
 	{
 		return false;
 	}
@@ -141,7 +144,7 @@ bool AReplay::Start(AAthlete* const (&Players)[2], AFootball* Ball)
 	}
 	if (!FindStart())
 	{
-		// Too far apart, or the hit is no longer in the recording. How he went down says more than half of each.
+		// Too far apart, the hit is no longer in the recording, or he was pulled down without one. Then it is about how he went down.
 		Marked = Ended;
 		MarkedAt = EndedAt;
 		Slowest = Slow;

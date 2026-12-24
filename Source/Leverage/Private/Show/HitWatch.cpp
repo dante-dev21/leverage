@@ -9,6 +9,11 @@ namespace
 	constexpr float LiftedSeconds = 0.08f; // a foot has to be off the grass this long before it can land again
 	constexpr float ForgetSeconds = 0.15f;
 	constexpr float Harder = 1.6f;         // than the push so far makes it a new blow
+	// An arm often touches just before the shoulder hits. That is one blow, and should be one sound.
+	constexpr float Light = 4.f;           // times the least that counts: after a touch no harder than this
+	constexpr float WaitSeconds = 0.06f;   // wait this long for something harder
+	constexpr float OneBlowSeconds = 0.1f; // so soon after a blow, a new one
+	constexpr float MuchHarder = 2.f;      // has to be this much harder
 }
 
 void UHitWatch::FPush::Add(const FVector& Impulse, const FVector& Where, bool bHelmet)
@@ -19,11 +24,27 @@ void UHitWatch::FPush::Add(const FVector& Impulse, const FVector& Where, bool bH
 	HelmetNs += bHelmet ? Ns : 0;
 }
 
-bool UHitWatch::FBlow::Begins(float ImpulseNs, float LeastNs, float DeltaSeconds)
+bool UHitWatch::FBlow::Follow(const FPush& Push, float LeastNs, float DeltaSeconds)
 {
-	const bool bBegins = ImpulseNs > LeastNs && ImpulseNs > RecentNs * Harder;
-	RecentNs = FMath::Max(ImpulseNs, RecentNs * FMath::Exp(-DeltaSeconds / ForgetSeconds));
-	return bBegins;
+	const bool bGoesOn = Hardest.ImpulseNs > 0;
+	SinceHeard += DeltaSeconds;
+	const float NewNs = FMath::Max3(LeastNs, RecentNs * Harder, SinceHeard < OneBlowSeconds ? HeardNs * MuchHarder : 0.f);
+	const bool bGrows = Push.ImpulseNs > (bGoesOn ? Hardest.ImpulseNs : NewNs);
+	RecentNs = FMath::Max(Push.ImpulseNs, RecentNs * FMath::Exp(-DeltaSeconds / ForgetSeconds));
+	if (bGrows)
+	{
+		Hardest = Push;
+		Since = 0;
+		return false;
+	}
+	Since += DeltaSeconds;
+	if (!bGoesOn || (Hardest.ImpulseNs <= LeastNs * Light && Since < WaitSeconds))
+	{
+		return false;
+	}
+	HeardNs = Hardest.ImpulseNs;
+	SinceHeard = 0;
+	return true;
 }
 
 void UHitWatch::Watch(AAthlete* Carrier, AAthlete* Defender)
@@ -78,21 +99,23 @@ void UHitWatch::Feel(UPrimitiveComponent* Mine, AActor*, UPrimitiveComponent* Th
 TArray<FHit> UHitWatch::Gather(float DeltaSeconds)
 {
 	TArray<FHit> Hits;
-	auto Report = [&Hits](FHit::EKind Kind, const FPush& Push, int32 Side)
+	auto Report = [&Hits](FHit::EKind Kind, const FPush& Push, int32 Side, float Ago = 0)
 	{
-		Hits.Add({Kind, Push.Weighted / Push.ImpulseNs, Push.ImpulseNs, Push.HelmetNs > Push.ImpulseNs * 0.4f, Side == 0});
+		Hits.Add({Kind, Push.Weighted / Push.ImpulseNs, Push.ImpulseNs, Push.HelmetNs > Push.ImpulseNs * 0.4f, Side == 0, Ago});
 	};
-	if (BodyBlow.Begins(Bodies.ImpulseNs, LeastBodyNs, DeltaSeconds))
+	auto Listen = [&](FHit::EKind Kind, FBlow& Blow, const FPush& Push, float LeastNs, int32 Side)
 	{
-		Report(FHit::EKind::Body, Bodies, 0);
-	}
+		if (Blow.Follow(Push, LeastNs, DeltaSeconds))
+		{
+			Report(Kind, Blow.Hardest, Side, Blow.Since);
+			Blow.Hardest = FPush();
+		}
+	};
+	Listen(FHit::EKind::Body, BodyBlow, Bodies, LeastBodyNs, 0);
 	Bodies = FPush();
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		if (GroundBlow[Side].Begins(Ground[Side].ImpulseNs, LeastFallNs, DeltaSeconds))
-		{
-			Report(FHit::EKind::Fall, Ground[Side], Side);
-		}
+		Listen(FHit::EKind::Fall, GroundBlow[Side], Ground[Side], LeastFallNs, Side);
 		Ground[Side] = FPush();
 		for (int32 Leg = 0; Leg < 2; ++Leg)
 		{

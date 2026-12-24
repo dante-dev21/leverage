@@ -23,7 +23,8 @@ namespace
 
 	constexpr float LookSeconds = 0.7f;   // at the real thing before the replay
 	constexpr float NoSkipSeconds = 0.3f; // for keys that were meant for the run
-	// The impulse of one frame that sounds and shakes as hard as it gets. Ten carries of the computer against itself went up to 100, 196 and 43.
+	// The impulse of one frame that sounds and shakes as hard as it gets. In 80 carries of the computer against itself at 60 fps (lev.MeasureShow 8 1 60)
+	// one in ten was over 83, 133 and 29, and the hardest had 221, 237 and 110. With more frames a second, each frame gets less of a blow.
 	constexpr float HardestBodyNs = 100.f;
 	constexpr float HardestFallNs = 200.f;
 	constexpr float HardestStepNs = 35.f;
@@ -254,9 +255,9 @@ void AMatchShow::Play(const FHit& Hit)
 		{
 			Sound->Play(ENoise::Helmet, Hit.Where, 0.6f * FMath::Sqrt(Hard));
 		}
-		if (Referee->GetPhase() == EPhase::Live) // bodies that come to rest after the whistle are heard, but the replay is not about them
+		Replay->Mark(Hit.Where, Hit.ImpulseNs, Hit.Ago);
+		if (Referee->GetPhase() == EPhase::Live)
 		{
-			Replay->Mark(Hit.Where, Hit.ImpulseNs);
 			Thrill = FMath::Max(Thrill, 0.7f * Hard);
 		}
 		break;

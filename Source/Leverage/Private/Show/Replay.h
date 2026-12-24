@@ -29,13 +29,13 @@ public:
 	void FollowTick(AActor& Mover);
 	/** Remembers where every part and the ball are. Call it once a frame, after physics. */
 	void Record(const AAthlete* const (&Players)[2], const AFootball* Ball, float DeltaSeconds);
-	/** Something worth slowing down for happened just now. The hardest of them counts, but the longer ago it was, the less. */
-	void Mark(const FVector& Where, float Weight);
-	/** The play ended just now. Whatever is marked, the replay runs on to this moment. */
+	/** Something worth slowing down for happened some seconds ago. The hardest of them counts, but the older it gets, the less. */
+	void Mark(const FVector& Where, float Weight, float Ago = 0);
+	/** The play ended just now. Whatever is marked, the replay runs on to this moment, and nothing after it can be marked. */
 	void End(const FVector& Where);
 	void Forget();
 
-	/** Begins with what led up to the marked moment, or to the end when the two are too far apart to show both. False when there is nothing to show. */
+	/** Begins with what led up to the marked moment, or to the end when the two are too far apart to show both. False before the end of a play. */
 	bool Start(AAthlete* const (&Players)[2], AFootball* Ball);
 	/** Moves the picture on. True in the frame that reaches the marked moment. */
 	bool Advance(float DeltaSeconds);

@@ -2,6 +2,7 @@
 #include "Football.h"
 #include "OneOnOneReferee.h"
 #include "PairField.h"
+#include "SimUnits.h"
 #include "ToolFile.h"
 #include "Show/HitWatch.h"
 #include "Show/MatchShow.h"
@@ -270,7 +271,7 @@ namespace
 					}
 					const int32 Kind = static_cast<int32>(Hit.Kind);
 					double& Before = Last[Kind][Hit.bByCarrier ? 0 : 1];
-					Twice[Kind] += Before >= 0 && Clock - Before < OneBlowSeconds;
+					Twice[Kind] += Before >= 0 && Clock - Before < OneBlowSeconds - 0.001;
 					Before = Clock;
 					Hard[Kind].Add(Hit.ImpulseNs);
 				}
@@ -281,8 +282,10 @@ namespace
 			TArray<float>& All = Hard[Kind];
 			All.Sort();
 			auto Share = [&All](double Part) { return All.Num() > 0 ? All[FMath::FloorToInt((All.Num() - 1) * Part)] : 0.f; };
-			UE_LOG(LogTemp, Display, TEXT("MEASURE %d carries at %d fps: %d %s, half of them over %.0f Ns, one in ten over %.0f, the hardest %.0f. %d came less than %.1f s after another"),
-				Carries, Rate, All.Num(), Names[Kind], Share(0.5), Share(0.9), Share(1), Twice[Kind], OneBlowSeconds);
+			// Two feet may well come down at almost the same time.
+			const FString Doubled = Kind == static_cast<int32>(FHit::EKind::Step) ? FString() : FString::Printf(TEXT(". %d came less than %.1f s after another"), Twice[Kind], OneBlowSeconds);
+			UE_LOG(LogTemp, Display, TEXT("MEASURE %d carries at %d fps: %d %s, half of them over %.0f Ns, one in ten over %.0f, the hardest %.0f%s"),
+				Carries, Rate, All.Num(), Names[Kind], Share(0.5), Share(0.9), Share(1), *Doubled);
 		}
 		if (Args.Num() > 0 && Args.Last() == TEXT("quit"))
 		{
@@ -433,6 +436,62 @@ bool FReplayTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOneBlowTest, "Leverage.Show.OneBlowIsOneSound", PhysicsTestFlags)
+bool FOneBlowTest::RunTest(const FString&)
+{
+	// Two athletes who stand apart, and pushes that are only said to have happened, so that their strength is known.
+	FPairField Pair(5);
+	UPrimitiveComponent* Mine = Pair.Runner->GetPart(BodyPlan::Chest);
+	UPrimitiveComponent* Theirs = Pair.Tackler->GetPart(BodyPlan::Chest);
+	auto Listen = [&](const TArray<float>& Pushes, float Rate)
+	{
+		const TStrongObjectPtr<UHitWatch> Watch(NewObject<UHitWatch>());
+		Watch->Watch(Pair.Runner, Pair.Tackler);
+		TArray<FHit> Heard;
+		for (int32 Frame = 0; Frame < Pushes.Num() + Rate; ++Frame)
+		{
+			if (Pushes.IsValidIndex(Frame) && Pushes[Frame] > 0)
+			{
+				Mine->OnComponentHit.Broadcast(Mine, Pair.Tackler, Theirs, FVector(Pushes[Frame] * SimUnits::CmPerM, 0, 0), FHitResult());
+			}
+			Heard.Append(Watch->Gather(1 / Rate));
+		}
+		return Heard;
+	};
+	auto IsOne = [this](const FString& What, const TArray<FHit>& Heard, float Ns)
+	{
+		TestEqual(FString::Printf(TEXT("%s is heard this often"), *What), Heard.Num(), 1);
+		TestTrue(FString::Printf(TEXT("%s is as hard as its hardest frame"), *What), Heard.Num() > 0 && FMath::IsNearlyEqual(Heard[0].ImpulseNs, Ns, 0.1f));
+	};
+	// A blow into pads lasts about 0.07 s. It begins anywhere in a frame.
+	for (const float Rate : {30.f, 60.f, 120.f})
+	{
+		for (int32 Part = 0; Part < 8; ++Part)
+		{
+			constexpr float Blow = 0.067f;
+			auto Given = [&](float Time) { return 100 * (1 - FMath::Cos(UE_PI * FMath::Clamp(Time / Blow, 0.f, 1.f))); };
+			TArray<float> Pushes;
+			for (int32 Frame = 0; Frame < Rate / 5; ++Frame)
+			{
+				const float From = (Frame - Part / 8.f) / Rate;
+				Pushes.Add(Given(From + 1 / Rate) - Given(From));
+			}
+			IsOne(FString::Printf(TEXT("A blow at %.0f fps that begins %d eighths into a frame"), Rate, Part), Listen(Pushes, Rate), FMath::Max(Pushes));
+		}
+	}
+	// Taken from matches, at 60 fps.
+	IsOne(TEXT("A blow that comes in two parts"), Listen({19, 46, 14, 29, 12, 14, 47, 25, 13, 11}, 60), 46);
+	IsOne(TEXT("An arm and then a shoulder"), Listen({19, 24, 11, 37, 221, 93, 33, 38, 21, 31, 6}, 60), 221);
+	TArray<float> Lean;
+	Lean.Init(60, 60);
+	IsOne(TEXT("A push that goes on"), Listen(Lean, 60), 60);
+	TArray<float> Two;
+	Two.SetNumZeroed(30);
+	Two[0] = Two[20] = 90;
+	TestEqual(TEXT("Two blows a third of a second apart are heard this often"), Listen(Two, 60).Num(), 2);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReplayMomentTest, "Leverage.Show.ReplayFindsTheMoment", PhysicsTestFlags)
 bool FReplayMomentTest::RunTest(const FString&)
 {
@@ -493,6 +552,12 @@ bool FReplayMomentTest::RunTest(const FString&)
 		Reel.WhistleAndWatch();
 		Check(TEXT("a hit five seconds before the whistle"), Reel, 0);
 	}
+	{
+		FReel Reel;
+		Reel.Run(3);
+		Reel.WhistleAndWatch();
+		Check(TEXT("pulled down without a hit"), Reel, 0);
+	}
 	return true;
 }
 
@@ -507,7 +572,7 @@ bool FReplayOfTackleTest::RunTest(const FString&)
 	Referee->StartMatch(1);
 	const TStrongObjectPtr<UHitWatch> Watch(NewObject<UHitWatch>()); // hears the same as the show
 	const AAthlete* Carrier = nullptr;
-	TArray<FVector> Path;   // of the carrier's head, until the replay
+	TArray<FVector> Path;   // of the carrier's head, until the replay begins
 	TArray<FVector> Places; // where they hit each other before the whistle, and where the ball was when it blew
 	float Hardest[2] = {};  // before and after the whistle
 	int32 Whistle = 0;      // where in the path a tackle was called
@@ -533,7 +598,9 @@ bool FReplayOfTackleTest::RunTest(const FString&)
 		if (Whistle > 0 && bWasPlaying && !bPlaying)
 		{
 			double Off;
-			TestTrue(TEXT("The last picture is of the time after the whistle"), Nearest(Path, Shown, Off) >= Whistle && Off < 0.01);
+			const int32 Last = Nearest(Path, Shown, Off);
+			AddInfo(FString::Printf(TEXT("the last of the pictures is of %.2f s after the whistle, %.3f cm off"), (Last - Whistle) / 60.0, Off));
+			TestTrue(TEXT("The last picture is of the time after the whistle"), Last >= Whistle && Off < 0.01);
 		}
 		bWasPlaying = bPlaying;
 		if (Referee->GetPlayer(Side) != Carrier)
@@ -544,18 +611,19 @@ bool FReplayOfTackleTest::RunTest(const FString&)
 		{
 			Shown = Show->GetReplay()->GetPart(0, BodyPlan::Head)->GetComponentLocation();
 		}
-		else
+		if (!bPlaying || bBegins) // the frame in which it begins is still in the recording
 		{
 			Path.Add(Carrier->GetPart(BodyPlan::Head)->GetComponentLocation());
 		}
-		const bool bLive = Referee->GetPhase() == EPhase::Live;
 		for (const FHit& Hit : Watch->Gather(1.f / 60))
 		{
 			if (Hit.Kind == FHit::EKind::Body && (!bPlaying || bBegins))
 			{
-				float& Most = Hardest[bLive ? 0 : 1];
+				// A blow is reported a little after it was hardest.
+				const bool bBefore = Whistle == 0 || (Path.Num() - 1 - Whistle) / 60.f < Hit.Ago - 0.001f;
+				float& Most = Hardest[bBefore ? 0 : 1];
 				Most = FMath::Max(Most, Hit.ImpulseNs);
-				if (bLive)
+				if (bBefore)
 				{
 					Places.Add(Hit.Where);
 				}
