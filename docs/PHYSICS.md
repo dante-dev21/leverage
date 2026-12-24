@@ -20,18 +20,20 @@ Two bodies exist side by side. `AAthlete` is the realistic jointed body that pla
 
 **Falling.** When the hips drop below 65 cm (50 cm for someone who got low on purpose) or tip past 60 degrees, it stops trying to stand. It bends its legs and reaches for the ground with its arms. Falling backwards it also curls up and tucks its chin. After two seconds it goes limp.
 
-**Getting up.** Someone who wants to go somewhere gets up again, in five parts. Lying on his back or side he puts a foot on the grass, pushes himself over with it and turns his trunk. On his front he brings his hands beside his chest and his knees under his hips, and pushes. Then he steps his feet under his weight, and stands up. Each part begins when the body is ready for it, and when one fails he goes back to an earlier one. Only his joints work, each within its strength: the push he wants is shared over the places where hands, knees and feet touch the grass, never more than they can press or grip there. Nothing else lifts him, and there is no help. It does not always work the first time. He does not try to stand while two hands hold him, or while he holds someone himself. For the rules he stays down for the rest of the play.
+**Getting up.** Someone who wants to go somewhere gets up again, in five parts. Lying on his back or side he puts a foot on the grass, pushes himself over with it and turns his trunk. On his front he brings his hands beside his chest and his knees under his hips, and pushes. Then he steps his feet under his weight, and stands up. Each part begins when the body is ready for it, and when one fails he goes back to an earlier one. Only his joints work, each within its strength, the planned push and the muscles that hold his pose together: the push he wants is shared over the places where hands, knees and feet touch the grass, never more than they can press or grip there. Nothing else lifts him, and there is no help until his hips are 72 cm up and his trunk is nearly straight. From there on he runs, with the help described below. It does not always work the first time. A short moment without a direction does not stop him, and once his feet come under him he finishes. He does not try to stand while two hands hold him, or while he holds someone himself. For the rules he stays down for the rest of the play.
 
 How well it works, tried with falls that start standing or running, each with its own direction, shove and time on the ground. Up means back on his feet and not down again in the next second and a half. The settings were found with falls from the first row, so the second row is the fairer one. Measure again with `lev.MeasureRise 60 10` and `lev.MeasureRise 60 10 40` in the console, also at 30 and 120, and update this table when the numbers change. `lev.TraceRise` records one of the falls to a file.
 
 | Falls | Up within 3 s | Within 5 s | Within 8 s |
 |---|---|---|---|
-| 60 fps | 16 of 33 | 22 | 29 |
-| 60 fps, falls never used for the settings | 8 of 31 | 14 | 21 |
-| 120 fps | 11 of 33 | 19 | 26 |
-| 30 fps | 3 of 35 | 7 | 13 |
+| 60 fps | 7 of 35 | 18 | 25 |
+| 60 fps, falls never used for the settings | 10 of 36 | 19 | 24 |
+| 120 fps | 7 of 34 | 14 | 22 |
+| 120 fps, falls never used for the settings | 7 of 33 | 16 | 23 |
+| 30 fps | 2 of 35 | 4 | 7 |
+| 30 fps, falls never used for the settings | 4 of 36 | 4 | 5 |
 
-It works best from the front and the back, and worst from the sides. Why it is so much worse at 30 fps is not known: softer pushes there made it worse still.
+Until 24 December 2026 more of these falls ended on his feet, because his joints were too strong by mistake: a joint that had nothing left for its pose got a pose without any limit, up to four times its strength in a hip. Why it is so much worse at 30 fps is not known. In one try that got stuck there, his hips were up, his shoulders low and few places touched the grass, so he could not step.
 
 **What it can take.** Shoves last 0.15 s and act on the chest. Each was tried at four different moments, in four directions, at 30, 60 and 120 fps. Measure again with `lev.Measure 60 20 30 50 80 90 110 130 200` in the console, also at 30 and 120, and update this table when the numbers change.
 
@@ -68,9 +70,9 @@ What comes of it. Measure again with `lev.MeasureRun 60` and `lev.MeasureWeave 6
 | Reaches 4 m/s after | 0.9 to 1.0 s | 0.7 s | 0.7 s |
 | Turns 45 / 90 / 180 degrees at full speed in about | 0.5 / 1.1 / 1.4 s | 0.5 / 1.2 / 1.4 s | 0.5 / 1.2 / 1.4 s |
 | Stops from full speed within | 1.8 to 3.6 m, but fell once of 12 | 2.6 to 3.2 m | 2.6 to 2.9 m |
-| Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction. Three rounds | 7, 17 and 12 | 2, 4 and 5 | 1, 3 and 2 |
+| Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction. Three rounds | 8, 15 and 12 | 2, 4 and 5 | 1, 3 and 2 |
 | Fell in 16 drills with the pads down. Three rounds | 0, 0 and 0 | 0, 0 and 0 | 0, 0 and 0 |
-| Falls while changing direction at random all the time | every 52 s | every 97 s, and every 197 s in another 40 tries | every 64 s |
+| Falls while changing direction at random all the time | every 52 s | every 97 s, and every 197 s in another 40 tries | every 55 s |
 
 How soon he answers a key at 60 fps, from `lev.MeasureAnswer 60`. The middle one of eight tries, in milliseconds after the key:
 
@@ -114,10 +116,10 @@ What comes of it at 60 fps, ten tries each. Measure again with `lev.MeasureStiff
 | Free side, 2.5 m | 9, 7 | 8, 7 | 6.9, 8.3 |
 | Free side, 3.5 m | 10, 10 | 9, 10 | 5.0, 3.9 |
 | Free side, 5.0 m | 10, 10 | 10, 10 | 4.1, 4.0 |
-| Ball side, 2.0 m | 10, 10 | 6, 6 | 7.9, 8.1 |
+| Ball side, 2.0 m | 10, 10 | 6, 6 | 7.9, 8.0 |
 | Ball side, 2.5 m | 10, 7 | 9, 5 | 6.0, 11.4 |
 | Ball side, 3.5 m | 9, 10 | 10, 10 | 4.4, 4.1 |
-| Ball side, 5.0 m | 10, 10 | 10, 9 | 4.5, 5.7 |
+| Ball side, 5.0 m | 10, 10 | 10, 9 | 4.5, 5.8 |
 
 So it keeps off a slow tackler. Against one who comes at an angle from beside him it gains a metre or so on average, which ten tries cannot tell from chance, and against one who comes straight at him it gains nothing. It ought to do more than that. Someone who gets hold of the arm still pulls him in. At 30 fps it comes too late to help much.
 
@@ -184,13 +186,13 @@ Three seconds of driving against someone of the same size, from the moment they 
 | | Frame rate | The blocker gains | Still up after it: blocker, other |
 |---|---|---|---|
 | Blocker low, other tall | 30 | 1.62 m | 0 and 2 of 6 |
-| Blocker low, other tall | 60 | 1.72 m | 1 and 4 of 6 |
-| Blocker low, other tall | 120 | 1.51 m | 2 and 5 of 6 |
-| Both half low | 30 | 0.28 m | 5 and 4 of 6 |
+| Blocker low, other tall | 60 | 1.74 m | 1 and 4 of 6 |
+| Blocker low, other tall | 120 | 1.60 m | 2 and 5 of 6 |
+| Both half low | 30 | 0.39 m | 5 and 4 of 6 |
 | Both half low | 60 | 0.33 m | 6 and 4 of 6 |
 | Both half low | 120 | 0.29 m | 6 and 6 of 6 |
 
-So the low man wins the ground, and then usually falls forward within three seconds of driving. In the drill, played by the computer against itself, the rusher reached the spot in 36 of 96 tries: 13 of 32 at 30 fps, 11 at 60 and 12 at 120. He was put down in 52, and the blocker fell in 26. Measure again with `lev.MeasureDrill 4 1 60`.
+So the low man wins the ground, and then usually falls forward within three seconds of driving. In the drill, played by the computer against itself, the rusher reached the spot in 36 of 96 tries: 13 of 32 at 30 fps, 11 at 60 and 12 at 120. He was put down in 53, and the blocker fell in 27. Measure again with `lev.MeasureDrill 4 1 60`.
 
 ### What the numbers are based on
 
@@ -242,6 +244,7 @@ A low player leans further and pushes lower, so they win against an equal oppone
 | A blocker who drives a tall man back usually falls forward within three seconds | He wins the ground but not always the play | Bringing his feet along faster |
 | A blocker does not grab, and a rusher has no move with his hands to get rid of the blocker's | Rushing is through him or around him | A hand swipe |
 | The capsule player is one rigid shape | No arms, legs or bending. Tackles look like colliding posts | `AAthlete`, in the football lab too |
+| He gets the full help of a runner as soon as his hips are 72 cm up, up to 500 N and 540 N·m in the first second and a half | The last bit of getting up is easier than it should be, and so is staying up | Standing up all the way before he runs |
 | Getting up is a fixed order of parts, and he does not step over or push off other players | It fails more often than a person's would, and always looks much the same | More ways to get up |
 | Held with two hands, he decides not to stand up | He never tries to tear himself loose from the ground | Trying: a hold can slip now, so the hands should decide it, not a count of them |
 | He knows about an opponent behind him | He gets ready for someone he cannot see, and braces his neck when that one comes within 2 m | Eyes, as proposed in [VISION](VISION.md) |
@@ -263,7 +266,7 @@ A low player leans further and pushes lower, so they win against an equal oppone
 
 ## Tests
 
-`Leverage.Body.*` checks the jointed athlete: it stands on its own legs, absorbs a 20 Ns shove from any side without a step, catches 50 to 75 Ns by stepping at 30, 60 and 120 fps, brings its feet back together afterwards, throws its arms outwards, goes down from 200 Ns, gets the same shove at any frame rate, and its knees and elbows never bend backwards. Knocked over in four directions it gets up within 8 s and runs on in more than half of the tries (at 30 fps in a few), without any help, and the referee still knows that it was down. It stays down when it does not want to go anywhere, or when two hands hold it, and it can take hold of someone again after getting up.
+`Leverage.Body.*` checks the jointed athlete: it stands on its own legs, absorbs a 20 Ns shove from any side without a step, catches 50 to 75 Ns by stepping at 30, 60 and 120 fps, brings its feet back together afterwards, throws its arms outwards, goes down from 200 Ns, gets the same shove at any frame rate, and its knees and elbows never bend backwards. Knocked over in four directions it gets up within 8 s and runs on in more than half of the tries (at 30 fps in a few), without any help, and the referee still knows that it was down. No joint works harder than its strength while it gets up, and a moment between two keys does not make it give up. It stays down when it does not want to go anywhere, or when two hands hold it, and it can take hold of someone again after getting up. **That last one, `WrapsAgainAfterGettingUp`, fails for now:** it asks for 4 of 6 tries and gets 3, because he does not get up often enough in time.
 
 `Leverage.Run.*` lets it run, cut and stop at 30, 60 and 120 fps, upright and low and facing several ways, and asks for it to stay up in at least three of four (half at 30 fps, where it falls more), checks that the help stays within its limits, and that there is none while two athletes touch. `Leverage.Run.AnswersQuickly` asks for 4 m/s within a second and for half of a 90 degree cut within 1.1 seconds, in the middle one of eight tries.
 
