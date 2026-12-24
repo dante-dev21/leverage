@@ -18,6 +18,7 @@ namespace
 	// Landing.
 	constexpr double LandWait = 0.3;  // seconds of falling at least
 	constexpr double LandMps = 2.0;  // m/s, slower than this he may start
+	constexpr double AskedWait = 0.4;  // seconds without a direction before he gives up
 
 	// Turning over, degrees unless told otherwise.
 	constexpr double PlantThigh = -50.0;  // the leading foot stands close to the hip
@@ -56,7 +57,7 @@ namespace
 	constexpr double PushM = 0.5;  // m, height of the hips
 	constexpr double PushTilt = 72.0;  // degrees, of the hips
 	constexpr double PushShank = 75.0;  // degrees
-	constexpr double PushFirm = 0.6;
+	constexpr double PushFirm = 0.45;
 	constexpr double PushMaxTilt = 125.0;  // degrees, steeper than this he cannot step yet
 	constexpr double PushWait = 0.4;  // seconds, then he steps without both hands
 	constexpr double PushAgain = 1.0;  // seconds, then he places his hands again
@@ -68,7 +69,7 @@ namespace
 	constexpr double ArmStretchM = 0.15;  // m, how far the arms push the shoulders at most
 	constexpr double SettleAt = 0.3;  // how much one shoulder is higher, as a share of straight up
 	constexpr double SettleUp = 0.5;  // share of the push while that is so
-	constexpr double LooseFirm = 0.3;
+	constexpr double LooseFirm = 0.05;
 
 	// Stepping under the body.
 	constexpr double StepM = 0.86;  // m
@@ -88,7 +89,7 @@ namespace
 	constexpr double StandSpine = 5.0;  // degrees
 	constexpr double StandRate = 1.77;  // m/s
 	constexpr double ArmsFreeM = 0.9;  // m, from here the arms are free
-	constexpr double UpM = 0.72;  // m, from here the standing body takes over
+	constexpr double UpM = 0.72;  // m, from here he stands or runs, and a runner gets help
 	constexpr double UpStraight = 0.8;  // how upright, 1 is straight
 
 	// The push from the ground.
@@ -99,8 +100,12 @@ namespace
 	constexpr double HeightPull = 10.65;  // 1/s
 	constexpr double TurnPull = 9.0;  // 1/s
 	constexpr double TrunkInertia = 10.0;  // kg m2, of the trunk
+	// What a push has to move at once, as a share of the body or of the trunk: see Spring. The rest hangs from it loosely.
+	constexpr double LiftLoad = 0.6;
+	constexpr double TiltLoad = 0.35;
+	constexpr double SpinLoad = 0.15;  // about the length of the trunk
 	constexpr double MostUpMps2 = 20.0;  // m/s2
-	constexpr double StanceFirm = 0.3;
+	constexpr double StanceFirm = 0.6;
 
 	constexpr double Planned = 0.95;       // of a joint's strength that he counts on. The rest is for turns within a frame that he cannot foresee
 	constexpr double Sway = 0.1;           // rad, how far a joint may lie from where he expects it. An ankle is three times weaker one way than aside
@@ -111,6 +116,18 @@ namespace
 
 	double Rad(double Degrees) { return FMath::DegreesToRadians(Degrees); }
 
+	/**
+	 * How hard a spring pulls that is planned once for a whole frame. It goes by where the frame will end, not by where it starts,
+	 * and gives way for what the pull itself changes until then. Otherwise a long frame pushes too far, and he tips.
+	 */
+	template <typename T>
+	T Spring(const T& Off, const T& Speed, double Pull, double Load, double Frame)
+	{
+		const double Stiffness = Pull * Pull;
+		const double Damping = 1.4 * Pull;
+		return ((Off - Speed * Frame) * Stiffness - Speed * Damping) / (1 + (Damping + Stiffness * Frame) * Frame / Load);
+	}
+
 	double Toward(double From, double To, double Step)
 	{
 		return From + FMath::Clamp(To - From, -Step, Step);
@@ -119,7 +136,10 @@ namespace
 
 bool AAthlete::WantsUp() const
 {
-	return !bUp && Intent.Move.Size2D() > 0.1 && !IsWrapping() && !WrapTarget.IsValid();
+	// Between two keys there is a moment without a direction, and the whistle takes it away for good. Someone who has begun goes on
+	// for a while, and once his feet come under him he finishes, because he cannot stop halfway without falling.
+	const bool bAsked = Intent.Move.Size2D() > 0.1 || Rising >= ERise::Stepping || (Rising != ERise::Lying && Unasked < AskedWait);
+	return !bUp && bAsked && !IsWrapping() && !WrapTarget.IsValid();
 }
 
 bool AAthlete::IsHeldFast() const
@@ -185,6 +205,7 @@ void AAthlete::PoseFall(const FSense& Body, float DeltaSeconds)
 {
 	FallTime += DeltaSeconds;
 	RiseTime += DeltaSeconds;
+	Unasked = Intent.Move.Size2D() > 0.1 ? 0.f : Unasked + DeltaSeconds;
 	for (FVector& Nm : Working)
 	{
 		Nm = FVector::ZeroVector;
@@ -420,6 +441,9 @@ void AAthlete::Rise(const FSense& Body, float DeltaSeconds)
 		Rising = ERise::Lying;
 		StopRun(Body);
 		Steps = 0;
+		// He comes up looking straight ahead. Where he looked before he fell may be behind him now.
+		LastFacing = Heading.HeadingAngle();
+		GazeAside = GazeLow = 0;
 		return;
 	}
 	if (Rising == ERise::Pushing && RiseTime > PushAgain)
@@ -486,11 +510,13 @@ void AAthlete::Rise(const FSense& Body, float DeltaSeconds)
 	const FVector2D PushAlong = (((Goal - Mass) * PlacePull - FVector2D(Body.Velocity) * 2) * PlacePull * MassKg).GetClampedToMaxSize(350);
 	// Still on his side: only turn, and do not lift yet.
 	const bool bSettle = Raised(Chest, 0) || Raised(Chest, 1);
-	const double Up = (bSettle ? SettleUp : 1) * MassKg * FMath::Clamp(SimUnits::GravityMps2 + HeightPull * HeightPull * (RiseHeight - Hips) - 1.4 * HeightPull * Parts[Pelvis]->GetPhysicsLinearVelocity().Z * SimUnits::MPerCm, 3.0, MostUpMps2);
+	const double Up = (bSettle ? SettleUp : 1) * MassKg * FMath::Clamp(SimUnits::GravityMps2 + Spring(RiseHeight - Hips, Parts[Pelvis]->GetPhysicsLinearVelocity().Z * SimUnits::MPerCm, HeightPull, LiftLoad, DeltaSeconds), 3.0, MostUpMps2);
 	const FQuat PelvisAim = Leaning(RiseTilt);
 	FQuat Off = PelvisAim * PelvisNow.Inverse();
 	Off.EnforceShortestArcWith(FQuat::Identity);
-	const FVector Turn = (Off.ToRotationVector() * TurnPull * TurnPull - Parts[Pelvis]->GetPhysicsAngularVelocityInRadians() * 1.4 * TurnPull) * TrunkInertia;
+	const FVector TurnOff = Off.ToRotationVector();
+	const FVector Spin = Parts[Pelvis]->GetPhysicsAngularVelocityInRadians();
+	const FVector Turn = (FVector::VectorPlaneProject(Spring(TurnOff, Spin, TurnPull, TiltLoad, DeltaSeconds), Top) + Top * (Spring(TurnOff, Spin, TurnPull, SpinLoad, DeltaSeconds) | Top)) * TrunkInertia;
 	Support::Share(Contacts, FVector(PushAlong, Up), Turn);
 
 	// What every joint has to hold for that, and for the weight that hangs from it.

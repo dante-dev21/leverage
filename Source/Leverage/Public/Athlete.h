@@ -53,6 +53,8 @@ public:
 	FVector2D BalanceError() const { return Balance; }
 	double BendDeg(BodyPlan::ESegment Segment) const;
 	UPrimitiveComponent* GetPart(BodyPlan::ESegment Segment) const { return Parts[Segment]; }
+	/** How far he has come with getting up: 0 when he does not try, then 1 to 5 for the parts of it. */
+	int32 RisePart() const { return static_cast<int32>(Rising); }
 	/** What a joint pushes its bone with while he gets up, besides holding a pose. N·m, and zero at any other time. */
 	const FVector& WorkingNm(BodyPlan::ESegment Segment) const { return Working[Segment]; }
 
@@ -372,6 +374,7 @@ private:
 	// Getting up.
 	ERise Rising = ERise::Lying;
 	float RiseTime = 0.f;    // in this part of it
+	float Unasked = 0.f;     // without a direction while he is down, seconds
 	FVector Working[BodyPlan::Count]; // see WorkingNm
 	int32 RiseSide = 0;      // the side that leads: the shoulder that rolls over, the foot that comes under first
 	double RiseHeight = 0;   // of the pelvis, that the limbs work towards, m

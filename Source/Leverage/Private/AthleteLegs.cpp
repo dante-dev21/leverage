@@ -137,7 +137,7 @@ AAthlete::FSense AAthlete::Sense() const
 		const FVector Half = Foot.Size * 0.5;
 		Body.Sole[Side] = Centre.Z - FMath::Abs(Rotation.GetAxisX().Z) * Half.X - FMath::Abs(Rotation.GetAxisY().Z) * Half.Y - FMath::Abs(Rotation.GetAxisZ().Z) * Half.Z;
 	}
-	Body.Ground = bRunning ? GroundHeight(Body) : SwingSide == INDEX_NONE ? FMath::Min(Body.Sole[0], Body.Sole[1]) : Body.Sole[1 - SwingSide];
+	Body.Ground = bRunning || !bUp ? GroundHeight(Body) : SwingSide == INDEX_NONE ? FMath::Min(Body.Sole[0], Body.Sole[1]) : Body.Sole[1 - SwingSide];
 	Body.Height = FMath::Max(0.3, Body.Mass.Z - Body.Ground);
 	Body.Capture = ::Balance::CapturePoint(FVector2D(Body.Mass), FVector2D(Body.Velocity), Body.Height);
 	return Body;

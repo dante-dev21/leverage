@@ -186,6 +186,48 @@ bool FRiseNoKeyTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRiseBetweenKeysTest, "Leverage.Body.KeepsGettingUpBetweenKeys", PhysicsTestFlags)
+bool FRiseBetweenKeysTest::RunTest(const FString&)
+{
+	for (const float Rate : Rates)
+	{
+		// One frame without a direction, in each part of getting up.
+		for (int32 Part = 1; Part <= 5; ++Part)
+		{
+			bool bReached = false;
+			for (int32 Start = 0; Start < 6 && !bReached; ++Start)
+			{
+				// Only from his back does he have to roll over.
+				FDownField Down(Rate, 130.f + Start * 60.f, Part <= 2 ? 180 : 0, 1);
+				Down.Athlete->Intent.Move = Down.Direction(0);
+				bReached = Down.Run(8, [&] { return Down.Athlete->RisePart() == Part; }) > 0;
+				Down.Athlete->Intent.Move = FVector::ZeroVector;
+				Down.Run(1.5 / Rate);
+				TestTrue(FString::Printf(TEXT("%.0f fps: he does not give up in part %d"), Rate, Part), !bReached || Down.Athlete->RisePart() > 0 || Down.Athlete->IsUp());
+			}
+			TestTrue(FString::Printf(TEXT("%.0f fps: part %d was tried"), Rate, Part), bReached);
+		}
+		// And no direction any more once he stands up, as after the whistle: the standing body takes over from there.
+		int32 Tried = 0, Up = 0, Stayed = 0;
+		for (int32 Start = 0; Start < 6; ++Start)
+		{
+			FDownField Down(Rate, 130.f + Start * 60.f, 0, 1);
+			Down.Athlete->Intent.Move = Down.Direction(0);
+			if (Down.Run(8, [&] { return Down.Athlete->RisePart() == 5; }) > 0)
+			{
+				++Tried;
+				Down.Athlete->Intent.Move = FVector::ZeroVector;
+				const bool bUp = Down.Run(1.5, [&] { return Down.Athlete->IsUp(); }) > 0;
+				Up += bUp;
+				Stayed += bUp && Down.Run(2, [&] { return !Down.Athlete->IsUp(); }) < 0;
+			}
+		}
+		AddInfo(FString::Printf(TEXT("%.0f fps, no direction any more while he stands up: %d of %d came up, %d stayed up"), Rate, Up, Tried, Stayed));
+		TestTrue(TEXT("Mostly he finishes standing up"), Tried > 2 && Up * 2 > Tried);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRiseHeldTest, "Leverage.Body.CannotGetUpWhileHeld", PhysicsTestFlags)
 bool FRiseHeldTest::RunTest(const FString&)
 {
