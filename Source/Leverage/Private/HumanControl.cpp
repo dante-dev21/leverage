@@ -17,11 +17,13 @@ FVector HumanControl::Stick(const APlayerController& Player)
 	return Move.SizeSquared() < 0.02 ? FVector::ZeroVector : Move.GetClampedToMaxSize(1.0);
 }
 
-FPlayerIntent HumanControl::Read(const APlayerController& Player, const FVector& Move)
+FPlayerIntent HumanControl::Read(const APlayerController& Player, const FVector& Move, bool bBallCarrier)
 {
 	FPlayerIntent Intent;
 	Intent.Move = Move;
 	Intent.PadLevel = FMath::Max(Down(Player, EKeys::LeftControl), Player.GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis));
-	Intent.bWrap = Player.IsInputKeyDown(EKeys::LeftMouseButton) || Player.IsInputKeyDown(EKeys::Gamepad_FaceButton_Left);
+	const bool bHands = Player.IsInputKeyDown(EKeys::LeftMouseButton) || Player.IsInputKeyDown(EKeys::Gamepad_FaceButton_Left);
+	Intent.bWrap = bHands && !bBallCarrier;
+	Intent.bStiffArm = bHands && bBallCarrier;
 	return Intent;
 }

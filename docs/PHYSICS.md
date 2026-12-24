@@ -65,11 +65,33 @@ The planted foot still slides at 0.6 to 1.3 m/s at full speed, and at half that 
 
 **Looking.** The head turns first: a runner looks where the player wants to go, someone who waits or chases the ball carrier looks at him. The neck answers the movement of the chest, so the gaze stays level while the body rocks under it. Within 2 m of an opponent, or while he catches himself with a step, he braces his neck instead. Measure with `lev.MeasureAnswer 60`. Looking is only a pose: what he sees changes nothing that he does.
 
-**Reaching.** An arm that goes for something solves where its shoulder and elbow have to be for the hand to get there, and its muscles pull it to that pose. Nothing moves the hand itself. Free hands come up in front when someone comes closer than about a metre. A ball carrier keeps his free arm up against anyone that near.
+**Reaching.** An arm that goes for something solves where its shoulder and elbow have to be for the hand to get there, and its muscles pull it to that pose. Nothing moves the hand itself. Free hands come up in front when someone comes closer than about a metre. A ball carrier brings his free arm up against anyone that near, at half strength. That is a reflex, not the stiff arm.
 
 **Carrying the ball.** The ball sits in the crook of one arm, against the ribs. A soft link to the forearm stands for the fingers and the squeeze of the arm. It gives a few centimetres and breaks above the carrier's ball grip, which is a fumble. The ball touches the ribs and the arm for real, so when the carrier lands on it they take the load, not the grip. The arm keeps its hold while the body falls.
 
 **Covering the ball.** A carrier who gets low lays his free hand over the ball. While it is there, the hold is twice as strong. Ripping it straight out takes about 30% more than from one arm, because the pull drags the ball out from under the hand. The price is having no arm free to keep a tackler away.
+
+**Stiff arm.** `AthleteStiffArm.cpp`. While a carrier means to keep someone away, his free arm is drawn back until the nearest opponent is about to come within reach. Then it goes out straight at the middle of his chest, and the elbow locks. The muscles are tensed: six times as stiff as in a loose arm, but no stronger. All that keeps the two apart is the palm on the chest, the bones behind it and the carrier's feet, so he is pushed back as hard as he pushes. A strong hit folds the elbow. A tackler can also slide off the hand, go under it or take hold of the arm. Nothing tells his hands to miss. Standing still, the carrier turns his free shoulder ahead, which makes the arm longer. On the run he keeps his shoulders square, because turning them cost him his balance. The free hand cannot cover the ball meanwhile. The ball stays under the same arm, so the other side is open.
+
+What comes of it at 60 fps, ten tries each. Measure again with `lev.MeasureStiffArm 60 free` (also `front`, `ball`, `low` and `run`). First number without the stiff arm, second with it.
+
+| Tackler thrown at a standing carrier | Got hold, of 10 | Carrier went down, of 10 |
+|---|---|---|
+| Free side, 1 m/s | 10, 3 | 0, 1 |
+| Free side, 2 m/s | 10, 8 | 10, 9 |
+| Free side, 3 m/s | 10, 10 | 10, 10 |
+| Free side, 4 m/s | 10, 10 | 10, 9 |
+| Front, 1 m/s | 10, 10 | 1, 0 |
+| Front, 2 to 4 m/s | 10, 10 | 9 to 10, 9 to 10 |
+
+| Computer's defender against a runner, starting this far ahead of him and 2.5 m to the side | Got hold, of 10 | Carrier went down, of 10 | Carried, m |
+|---|---|---|---|
+| Free side, 2.0 m | 10, 3 | 10, 3 | 4.6, 12.7 |
+| Free side, 2.5 m | 10, 9 | 10, 8 | 5.1, 7.7 |
+| Free side, 3.5 m | 10, 10 | 10, 10 | 4.2, 4.0 |
+| Free side, 5.0 m | 10, 10 | 9, 10 | 5.2, 4.2 |
+
+So it saves him from a slow tackler and from one who comes at an angle from beside him, and not from one who comes straight at him. Someone who gets hold of the arm still pulls him in. At 30 fps it comes too late to help much.
 
 **Wrapping up.** While a player means to wrap, his arms go wide around the nearest opponent in front of him and close behind his back: around the waist, or around the hips and thighs when his pads are low. A hand or forearm closes only on what it has really touched and is still against, with half of the grip force each. It takes hold of an arm only when that arm has stopped it for a moment. Both arms then pull in with their own muscles. A hand that is pulled off needs half a second before it can close again. A tackler who falls hangs on, and for two seconds keeps reaching for the one he was already reaching for, whichever way he lands. After that he only keeps the hold he has.
 
@@ -145,6 +167,7 @@ A low player leans further and pushes lower, so they win against an equal oppone
 | The athlete thinks once per frame | Below 30 fps it reacts late and falls more easily | Control inside the physics step |
 | The athlete assumes level ground and that its lowest foot is touching it | Lifted off its feet it still tries to push and step | A contact check under each foot |
 | Strengths are for a 100 kg athlete | Changing `MassKg` alone gives a body that is too strong or too weak | Strength that scales with size |
+| The ball never changes arms | A stiff arm is no use against someone on the ball side | Passing it from one arm to the other in front of the belly |
 | A closed hand is a link to the place it touched | It holds skin and jersey equally well, and lets go all at once instead of slipping | Fingers and friction |
 | The ball jumps into the arm when it is taken, and passes through the carrier's own body until it is tucked | No bobbled handoffs | Physical hands |
 | Each foot is one flat box | No heel lift or push off the toes | A toe joint |
@@ -162,7 +185,7 @@ A low player leans further and pushes lower, so they win against an equal oppone
 
 `Leverage.Posture.*` checks at 30, 60 and 120 fps that the head answers a key within 0.11 s, before the shoulders and then the hips, that the shoulders and arms go against the legs, less when he jogs, that the gaze stays level, and that someone who waits for an opponent bends his knees, watches him and can still take a shove.
 
-`Leverage.Arms.*` puts two of them face to face, turned and away from the origin, mostly at 30, 60 and 120 fps. The ball stays tucked through light shoves, is ripped loose at its grip force, later when a hand covers it, and is an ordinary ball from then on. Both hands take hold of someone a step away, lower for a low tackler, and never of someone out of reach or behind. A hand holds only where it still is, and only the one it says it holds. A falling tackler pulls the other down with him, one who falls without a hold still gets one, a hold breaks at its limit and needs a moment before the next try, letting go frees both, and joints stay human in a hard tackle.
+`Leverage.Arms.*` puts two of them face to face, turned and away from the origin, mostly at 30, 60 and 120 fps. The ball stays tucked through light shoves, is ripped loose at its grip force, later when a hand covers it, and is an ordinary ball from then on. Both hands take hold of someone a step away, lower for a low tackler, and never of someone out of reach or behind. A hand holds only where it still is, and only the one it says it holds. A falling tackler pulls the other down with him, one who falls without a hold still gets one, a hold breaks at its limit and needs a moment before the next try, letting go frees both, and joints stay human in a hard tackle. A stiff arm keeps a slow tackler from getting hold in time, a fast low one gets through it, it pushes both of them, it leaves the ball to one arm, and letting go brings it back.
 
 `Leverage.Physics.*` checks outcomes: a low player drives back an equal opponent, a heavier tackler takes away more speed, a wrapped runner loses ground, more so when he is held low, running alone never causes a fumble but ripping the ball out does, a throw carries a realistic distance, and a spiral holds its line while an unspun ball tumbles.
 

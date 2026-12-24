@@ -15,6 +15,8 @@ struct FPlayerIntent
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PadLevel = 0.f;
 	/** Reach for, and hold on to, the nearest opponent. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bWrap = false;
+	/** With the ball: keep the nearest opponent away with the free arm. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bStiffArm = false;
 };
 
 /** Physical attributes. These are ratings in real units: no hidden dice rolls. */

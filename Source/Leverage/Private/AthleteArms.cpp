@@ -402,7 +402,9 @@ void AAthlete::PoseArms(float DeltaSeconds)
 	// Arms go out to the sides, and swing against the way the body is tipping.
 	ArmsOut = FMath::FInterpTo(ArmsOut, bAlert ? 1.f : 0.f, DeltaSeconds, bAlert ? 10.f : 2.f);
 	const double SwingBack = 25 * FMath::Clamp(Balance.X / 0.15, -1.0, 1.0);
-	const bool bCover = Ball && !bLimp && Intent.PadLevel >= CoverAt && !Grips[1 - BallSide];
+	const AAthlete* Fending = Ball && bUp && Intent.bStiffArm && !Grips[1 - BallSide] ? FindToFend(1 - BallSide) : nullptr;
+	bArmOut &= Fending != nullptr;
+	const bool bCover = Ball && !bLimp && Intent.PadLevel >= CoverAt && !Grips[1 - BallSide] && !Fending;
 	if (Ball)
 	{
 		const double Reach = FVector::Dist(Parts[Hands[1 - BallSide]]->GetComponentLocation(), Ball->GetBody()->GetComponentLocation()) * SimUnits::MPerCm;
@@ -414,6 +416,10 @@ void AAthlete::PoseArms(float DeltaSeconds)
 		if (Side == BallSide)
 		{
 			CradleBall(bLimp ? 0.4 : 1.0);
+		}
+		else if (Fending)
+		{
+			StiffArm(Side, *Fending);
 		}
 		else if (bCover)
 		{

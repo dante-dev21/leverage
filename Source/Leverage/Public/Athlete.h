@@ -19,7 +19,7 @@ class UPrimitiveComponent;
  * Standing, stepping and falling, nothing holds the body up except its own legs pushing on the ground. When its weight is about
  * to leave its feet, it swings a leg to where it can catch itself. On the run it still needs a limited push and turn on its trunk
  * that do not come from its legs: see "The help" in docs/PHYSICS.md. There is none of it while two athletes touch.
- * The code is in six files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthletePosture.cpp (head, trunk, arm swing), AthleteArms.cpp and AthleteLook.cpp.
+ * The code is in seven files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthletePosture.cpp (head, trunk, arm swing), AthleteArms.cpp, AthleteStiffArm.cpp and AthleteLook.cpp.
  */
 UCLASS()
 class LEVERAGE_API AAthlete : public APawn
@@ -121,8 +121,9 @@ private:
 	/**
 	 * Aims the muscles of one joint at a rotation relative to its parent, kept inside the joint's range.
 	 * Activation scales strength and stiffness. Damping is how strongly the joint resists moving, in seconds of stiffness.
+	 * Tension scales only the stiffness: a joint held with the muscles on both sides gives less, but is no stronger.
 	 */
-	void AimJoint(int32 Index, const FQuat& Relative, double Activation = 1, double Damping = DampingTime);
+	void AimJoint(int32 Index, const FQuat& Relative, double Activation = 1, double Damping = DampingTime, double Tension = 1);
 	void AimJoint(int32 Index, double BendDeg, double SideDeg, double Activation = 1);
 	::Balance::FLegPose SolveLeg(const FVector& Hip, const FVector& Ankle) const;
 	/** Poses a leg in the air so its ankle reaches a place. */
@@ -168,6 +169,10 @@ private:
 	void ReachAround(int32 Side);
 	void PullIn(int32 Side);
 	void MeetContact(int32 Side, const AAthlete& Other);
+	/** The nearest other athlete that the free arm could keep away. */
+	AAthlete* FindToFend(int32 Side) const;
+	/** Thrusts the arm out straight at an opponent's chest and locks the elbow. */
+	void StiffArm(int32 Side, const AAthlete& Other);
 	void CradleBall(double Strength);
 	/** Lays the free hand over the ball. While it is there, both hands hold on. */
 	void CoverBall(int32 Side);
@@ -260,6 +265,7 @@ private:
 	float OnArm[2] = {0.f, 0.f};    // spent pressed against an arm of theirs, seconds
 	int32 BallSide = INDEX_NONE;
 	float MeetTime = 0.f; // left with the hands up, seconds
+	bool bArmOut = false; // the stiff arm has been thrust out
 	float InTouch = 0.f;  // left of being in contact with another athlete, seconds
 
 
