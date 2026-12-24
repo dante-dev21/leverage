@@ -86,6 +86,24 @@ What comes of it, with a standing carrier, at 30, 60 and 120 fps. Measure again 
 | 3 m/s | 36 | 36 | 0 |
 | 4 m/s | 36 | 36 | 5 |
 
+**Blocking.** `AthleteBlock.cpp`. A player who means to block (`bBlock`) turns to the nearest opponent in front of him, with a wide base and bent hips, and moves in short steps. There is no help in it at all, touching someone or not.
+
+- *Feeling a push.* Whatever his legs should have done to his body and did not, the other one took. He puts his feet that much further back, as far as his legs reach.
+- *The hands* go inside, on the chest plate, elbows low. They push and never close. They push as hard as his weight ahead of his feet can hold against, so a man who is pushed upright pushes less and gets time to step.
+- *Low man wins* because an arm that straightens pushes along itself, from shoulder to hand. From below, that takes weight off the other one's feet and puts it on his own. From above it does the opposite. The code never compares who is lower.
+- *Staying square.* A sideways push through a foot that is not right under him also twists him. He cancels that by pushing a little back or forward with the same foot, or one each way with both. The ankle rolls only 15 degrees, so feet that land too far out would stand on their edge and spin.
+
+Three seconds of driving against someone of the same size, from the moment they meet, with `lev.MeasureBlock`, six starts each:
+
+| | Frame rate | The blocker gains | Still up after it: blocker, other |
+|---|---|---|---|
+| Blocker low, other tall | 30 | 1.56 m | 1 and 2 of 6 |
+| Blocker low, other tall | 60 | 1.59 m | 0 and 6 of 6 |
+| Blocker low, other tall | 120 | 1.55 m | 3 and 6 of 6 |
+| Both half low | 60 | 0.32 m | 6 and 6 of 6 |
+
+So the low man wins the ground, and then usually falls forward after about four seconds of play. In the drill, played by the computer against itself, the rusher reached the spot in 19 of 48 tries: 4 of 16 at 30 fps, 7 at 60 and 8 at 120.
+
 ### What the numbers are based on
 
 Values are for young adults, scaled to 100 kg where the study allows it. Some were read from abstracts or graphs, and no study tested a 100 kg football player, so treat them as a guide.
@@ -132,6 +150,9 @@ A low player leans further and pushes lower, so they win against an equal oppone
 | On the run, legs pass through each other, and hands and forearms through the thighs and hips | He never trips over his own feet | Finer steering of the swinging leg |
 | Running tops out near 6 m/s | Slower than a real ball carrier, who reaches 8 to 9 | A stronger, longer stride |
 | The ball's air forces are worked out once per frame | A throw flies a little differently at another frame rate | Working them out in every physics step |
+| A blocker moves sideways slowly: 0.25 to 0.49 m in the first 1.2 s | A quick rusher gets around him. At 30 fps his feet came within 4 cm of each other, so he may still trip | Better sideways steps |
+| A blocker who drives a tall man back falls forward after about four seconds | He wins the ground but not always the play | Bringing his feet along faster |
+| A blocker does not grab, and a rusher has no move with his hands to get rid of the blocker's | Rushing is through him or around him | A hand swipe |
 | The capsule player is one rigid shape | No arms, legs or bending. Tackles look like colliding posts | `AAthlete`, in the football lab too |
 | The athlete stays down | A fallen player is out of the play | Getting up |
 | Muscles reach full strength at once and at any speed | Quick moves are a little too strong. Real torque takes time to build and fades with speed | Limits on torque build-up and torque at speed |
@@ -157,5 +178,7 @@ A low player leans further and pushes lower, so they win against an equal oppone
 `Leverage.Arms.*` puts two of them face to face, turned and away from the origin, mostly at 30, 60 and 120 fps. The ball stays tucked through light shoves, is ripped loose at its grip force, later when a hand covers it, and is an ordinary ball from then on. Both hands take hold of someone a step away, lower for a low tackler, and never of someone out of reach or behind. A hand holds only where it still is, and only the one it says it holds. A falling tackler pulls the other down with him, one who falls without a hold still gets one, a hold breaks at its limit and needs a moment before the next try, letting go frees both, and joints stay human in a hard tackle.
 
 `Leverage.Physics.*` checks outcomes: a low player drives back an equal opponent, a heavier tackler takes away more speed, a wrapped runner loses ground, more so when he is held low, running alone never causes a fumble but ripping the ball out does, a throw carries a realistic distance, and a spiral holds its line while an unspun ball tumbles.
+
+`Leverage.Block.*` runs at 30, 60 and 120 fps. The lower of two equal athletes gains ground and both stay up for it, a blocker who shuffles right and left turns back within a second and stays up, nobody gets any help, a rusher with nobody in front of him gets there in time, and in the drill, all three rates together, both sides win their share. It does not check how far he shuffles or how close his feet come.
 
 `Leverage.Game.*` lets the computer play whole matches against itself. Every match finishes, and both the carrier and the defender win their share. It also checks that keys keep their direction while the camera swings round.
