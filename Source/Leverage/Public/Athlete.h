@@ -351,12 +351,18 @@ private:
 	bool bArmOut = false; // the stiff arm has been thrust out
 	float InTouch = 0.f;  // left of being in contact with another athlete, seconds
 	float TouchTime = 0.f; // since that began, seconds
+	float Shaky = 0.f;     // left of finding his feet after getting up, seconds
 
 
 	// Running.
 	bool bRunning = false;
 	double Cutting = 0;    // turning or braking, 0 to 1
 	double SpeedingUp = 0; // 0 to 1, and none while cutting
+	double JustTurned = 0; // 1 in a cut, and back to 0 when he has run straight for a moment
+	double Finely = 1;     // how finely the frame rate lets him steer his legs, 0 at 30 fps and 1 from 60
+	double Able = 1;       // to take the long steps of a hard push: not at 30 fps, not with the pads down, not against someone and not when he just got up
+	double Hard = 0;       // how hard he pushes to speed up or to cut, 0 to 1
+	double SwingNeeds[2] = {0, 0}; // until each leg could land, seconds
 	UPROPERTY() TArray<TObjectPtr<UPhysicsConstraintComponent>> PassLinks;
 	int32 StanceSide = INDEX_NONE; // the foot on the ground, if any
 	int32 LandSide = 0;            // the foot that lands next
