@@ -31,9 +31,9 @@ You are number 27. Carry the ball 20 yards to the gold line, then stop the compu
 | Sound on or off | M | |
 | Replays on or off | V | |
 
-The first carry waits on a page with the rules until you press a key. A level changes how soon the computer reacts and how early it goes for the tackle, never its body.
+The first carry waits on a page with the rules until you press a key. After that, when you have the ball, start running and the play is on. A level changes how soon the computer reacts and how early it goes for the tackle, never its body.
 
-With the ball: cut late, because the defender commits before reaching you. A stiff arm keeps a slow or glancing tackler off, on the side of your free arm only, which is your left. Meanwhile that hand cannot cover the ball. Get low when you are standing or nearly so and someone hits you, or to keep hold of the ball. On the run it gets you no further. On defense: go through the runner, and start wrapping just before you get there.
+With the ball: cut late, because the defender commits before reaching you. Hold the stiff arm early: it keeps off a slow tackler and one who comes from the side, but not one who comes straight at you. It is your left arm, and meanwhile that hand cannot cover the ball. Get low when you are standing or nearly so and someone hits you, or to keep hold of the ball. On the run it gets you no further. On defense: go through the runner, and start wrapping just before you get there.
 
 ### Body lab
 
