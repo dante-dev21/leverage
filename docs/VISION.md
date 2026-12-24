@@ -7,7 +7,8 @@ A proposal, not built. It needs a talk first: see the questions at the end.
 ## What is there now
 
 - Every joint always pulls with up to its full strength (`AimJoint`, activation 1). So everybody is braced for everything, all the time. That is probably also part of why he looks stiff.
-- The computer player always knows where you are, only a fifth of a second late (`SeeLate` in `OneOnOneBrain.cpp`), even behind its back.
+- The computer player always knows where you are, even behind its back, only a little late: 0.38 s on easy, 0.2 s on normal, 0.1 s on hard (`OneOnOneReferee.cpp`).
+- The head already turns to where he goes or to his opponent, but only as a pose: what he sees changes nothing. Within 2 m of anybody, seen or not, he braces his neck.
 
 ## How it could work
 
@@ -25,7 +26,7 @@ The angles and times are first guesses to look up properly.
 
 - joints stiffen, up to the strength they already have and never beyond
 - hips sink, the trunk leans into the hit and a foot goes down behind it
-- the neck tightens, and a carrier covers the ball
+- the neck tightens, now only for someone he has seen, and a carrier covers the ball
 
 Bracing costs speed and agility, so staying braced all the time is a bad idea.
 

@@ -17,7 +17,7 @@ Never commit straight to `main`, and never force-push a shared branch.
 | Area | Files |
 |---|---|
 | A: the body and contact | `LeverageSim`, `Athlete*`, `BrokenLink`, `Look/`, `Content/Look/`, `FootballPlayer`, `Football`, and their tests and measuring tools |
-| B: the game around it | `LeverageRules`, `OneOnOne*`, `ChaseCamera`, `HumanControl`, `Lab*`: rules, AI, playbook, camera, UI, field |
+| B: the game around it | `LeverageRules`, `OneOnOne*`, `Block*`, `Show/`, `ChaseCamera`, `HumanControl`, `Lab*`: rules, AI, playbook, camera, sound, replays, UI, field |
 
 Work in your own area. If you need a change in the other one, open an issue or ask first. `FPlayerIntent` and `FAthleteProfile` are the boundary: change them only in a small pull request of their own that both people have agreed to.
 
