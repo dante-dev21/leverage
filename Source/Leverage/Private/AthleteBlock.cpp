@@ -23,6 +23,8 @@ namespace
 	constexpr double LowHipM = 0.84;    // with the pads all the way down
 	constexpr double StandLeanDeg = 14; // of the trunk
 	constexpr double LowLeanDeg = 16;   // more, with the pads all the way down
+	constexpr double DriveHipM = 0.9;   // the same two for a carrier who drives on: he leans under the push, and keeps his knees straight enough to push back
+	constexpr double DriveLeanDeg = 40;
 	constexpr double SinkRate = 6;      // per second
 	constexpr double BackGain = 1.4;    // how much harder the trunk works against being folded, degrees for a degree
 
@@ -51,7 +53,7 @@ namespace
 
 	// Driving on with the ball
 	constexpr double DriveFromPads = 0.5;   // pad level
-	constexpr double DriveBelowMps = 2.4;   // faster than this he runs
+	constexpr double DriveBelowMps = 2.4;   // faster than this he runs, and so does someone who was running when he was hit
 	constexpr double RunAgainMps = 3;       // once he drives, this much
 	constexpr double DriveOnMps = 2.5;      // the most he steps for
 	constexpr double DriveOnPushMps = 0.8;  // faster than he goes. That is what pushes
@@ -120,7 +122,9 @@ bool AAthlete::WantsToDrive(const FSense& Body) const
 {
 	// Running needs a trunk that is helped to stay level, and there is no help in a hit. A blocker's stance needs none: he feels the
 	// push and puts his feet that much further back. How far they reach back depends on how low his hips are.
-	return Ball && Intent.PadLevel >= DriveFromPads && Intent.Move.Size2D() > 0.1 && InTouch > 0.f && Body.Velocity.Size2D() < (bDriving ? RunAgainMps : DriveBelowMps);
+	// Someone who runs into the hit does better to run on, though: the short steps throw away the speed he brings.
+	const double Mps = Body.Velocity.Size2D();
+	return Ball && Intent.PadLevel >= DriveFromPads && Intent.Move.Size2D() > 0.1 && InTouch > 0.f && (bDriving ? Mps < RunAgainMps : !bRunning && Mps < DriveBelowMps);
 }
 
 void AAthlete::StartBlock(const FSense& Body)
@@ -305,10 +309,10 @@ void AAthlete::PoseBlock(const FSense& Body, const FVector2D& Speed, float Delta
 	const bool bStepping = SwingSide != INDEX_NONE;
 	const double Low = FMath::Clamp(Intent.PadLevel, 0.f, 1.f);
 	bAlert = false;
-	const double Hips = FMath::Lerp(StandHipM, LowHipM, Low);
+	const double Hips = FMath::Lerp(StandHipM, bDriving ? DriveHipM : LowHipM, Low);
 	Crouch = FMath::FInterpTo(Crouch, static_cast<float>(Plan[Pelvis].Centre.Z - Hips), DeltaSeconds, SinkRate);
 	Lowered = Plan[Pelvis].Centre.Z - Hips;
-	const double LeanDeg = StandLeanDeg + LowLeanDeg * Low;
+	const double LeanDeg = StandLeanDeg + (bDriving ? DriveLeanDeg : LowLeanDeg) * Low;
 
 	const FQuat PelvisAim = FRotationMatrix::MakeFromXZ(Heading, FVector::UpVector).ToQuat() * FQuat(FVector::RightVector, FMath::DegreesToRadians(LeanDeg * 0.5));
 	const FQuat PelvisNow = Parts[Pelvis]->GetComponentQuat();

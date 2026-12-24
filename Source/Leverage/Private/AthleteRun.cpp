@@ -24,6 +24,7 @@ namespace
 	constexpr double TurnDrive = 0.89;      // of the push, just after a turn
 	constexpr double TurnMemory = 0.6;      // this long after a turn he drives fully again, seconds
 	constexpr double LowSpeed = 0.7;        // of the speed upright, with the pads all the way down
+	constexpr double DuckSpeed = 0.85;      // the same for someone who ducks
 	constexpr double SpeedSeconds = 0.25;   // to make up a difference in speed, if muscle and grip allow
 	constexpr double GripShare = 0.6;       // of the grip that running plans with
 	constexpr double CutGripShare = 0.7;    // when turning or braking
@@ -45,6 +46,7 @@ namespace
 	// Height and lean
 	constexpr double RunHipM = 0.95;        // height of the pelvis
 	constexpr double LowDropM = 0.2;        // with the pads all the way down
+	constexpr double DuckDropM = 0.13;      // ducking. Any deeper and his knees have too little left to push with when he is hit
 	constexpr double DropMps = 0.3;
 	constexpr double HardDropMps = 0.6;
 	constexpr double HardSinkM = 0.06;      // lower hips leave the back leg more room to push
@@ -55,6 +57,8 @@ namespace
 	constexpr double HardLeanPerG = 0.35;
 	constexpr double CutLeanPerG = 0.2;     // the legs swing across in a cut and throw the trunk over further by themselves
 	constexpr double LowLeanDeg = 30;       // with the pads all the way down
+	constexpr double DuckLeanDeg = 40;      // ducking he gets under the hit with his trunk, not with his knees
+	constexpr double DuckHitLeanDeg = 10;   // with someone on him. Nothing helps to hold the trunk up there, and he would topple over the man he meets
 
 	// Rhythm
 	constexpr double FirstStanceSeconds = 0.25;
@@ -243,7 +247,12 @@ bool AAthlete::WantsToRun(const FSense& Body) const
 FVector2D AAthlete::WantedVelocity() const
 {
 	const double Effort = FMath::Min(1.0, Intent.Move.Size2D());
-	return Effort > 0.1 ? FVector2D(Intent.Move).GetSafeNormal() * FMath::Min<double>(Profile.TopSpeedMps, FMath::Lerp(RoughSpeedMps, FineSpeedMps, Finely)) * FMath::Pow(Effort, 0.75) * FMath::Lerp(1.0, LowSpeed, static_cast<double>(Intent.PadLevel)) : FVector2D::ZeroVector;
+	return Effort > 0.1 ? FVector2D(Intent.Move).GetSafeNormal() * FMath::Min<double>(Profile.TopSpeedMps, FMath::Lerp(RoughSpeedMps, FineSpeedMps, Finely)) * FMath::Pow(Effort, 0.75) * FMath::Lerp(1.0, Ducking() > 0 ? DuckSpeed : LowSpeed, static_cast<double>(Intent.PadLevel)) : FVector2D::ZeroVector;
+}
+
+double AAthlete::Ducking() const
+{
+	return Intent.bWrap || Intent.bBlock ? 0.0 : FMath::Clamp(static_cast<double>(Intent.PadLevel), 0.0, 1.0);
 }
 
 bool AAthlete::IsDrivingThrough() const
@@ -468,7 +477,9 @@ void AAthlete::Run(const FSense& Body, float DeltaSeconds)
 		Tread(Feet[Side], Body.Ground * SimUnits::CmPerM);
 	}
 	// Nothing helps him balance against another athlete, and the long steps lean on that help. Someone who just got up finds his feet first.
-	Able = InTouch > 0.f || Shaky > 0.f ? 0.0 : Finely * FMath::Clamp(1 - Intent.PadLevel / AblePads, 0.0, 1.0);
+	// Someone who ducks keeps them until he is hit: it is the speed he brings and the feet behind him that carry him on.
+	const double Duck = Ducking();
+	Able = InTouch > 0.f || Shaky > 0.f ? 0.0 : Finely * (Duck > 0 ? 1.0 : FMath::Clamp(1 - Intent.PadLevel / AblePads, 0.0, 1.0));
 	Judge(Velocity, DeltaSeconds);
 	TurnHeading(Velocity, DeltaSeconds);
 	const FVector2D Acceleration = WantedAcceleration(Velocity);
@@ -476,7 +487,7 @@ void AAthlete::Run(const FSense& Body, float DeltaSeconds)
 	Stride(Body, Acceleration, DeltaSeconds);
 	FeelStride(DeltaSeconds);
 	bAlert = false;
-	RideHeight = FMath::FInterpConstantTo(RideHeight, static_cast<float>(RunHipM - LowDropM * Intent.PadLevel - FMath::Lerp(HardSinkM, HardCutSinkM, Cutting) * Hard), DeltaSeconds, FMath::Lerp(DropMps, HardDropMps, Hard));
+	RideHeight = FMath::FInterpConstantTo(RideHeight, static_cast<float>(RunHipM - (Duck > 0 ? DuckDropM : LowDropM) * Intent.PadLevel - FMath::Lerp(HardSinkM, HardCutSinkM, Cutting) * Hard), DeltaSeconds, FMath::Lerp(DropMps, HardDropMps, Hard));
 
 	FVector SwingNm = FVector::ZeroVector;
 	for (int32 Side = 0; Side < 2; ++Side)
@@ -579,7 +590,7 @@ void AAthlete::Drive(const FSense& Body, const FVector2D& Acceleration, const FV
 
 	// Lean into the push, as a runner does.
 	const FVector2D LeanAim = Clamped(Acceleration * (FMath::Lerp(LeanPerG, FMath::Lerp(HardLeanPerG, CutLeanPerG, Cutting), Hard) / SimUnits::GravityMps2), 0.5) + FVector2D(Heading) * FMath::DegreesToRadians(LeanDeg) * FMath::Clamp(Body.Velocity.Size2D() / 4, 0.0, 1.0)
-		+ FVector2D(Heading) * FMath::DegreesToRadians(LowLeanDeg * Intent.PadLevel);
+		+ FVector2D(Heading) * FMath::DegreesToRadians((Ducking() > 0 ? InTouch > 0.f ? DuckHitLeanDeg : DuckLeanDeg : LowLeanDeg) * Intent.PadLevel);
 	RunLean = FMath::Vector2DInterpTo(RunLean, LeanAim, DeltaSeconds, 8.f);
 	const FQuat Upright = FRotationMatrix::MakeFromXZ(Heading, FVector::UpVector).ToQuat();
 	const FQuat TrunkAim = FQuat::MakeFromRotationVector(FVector(-RunLean.Y, RunLean.X, 0)) * Upright;
@@ -596,8 +607,10 @@ void AAthlete::Drive(const FSense& Body, const FVector2D& Acceleration, const FV
 	Lowered = FMath::Max(0.0, Body.Ground + RunHipM - TopZ);
 	// Someone low bounces less, and looks after his height more.
 	const double Low = FMath::Clamp(Intent.PadLevel, 0.f, 1.f);
-	const double Rise = SimUnits::GravityMps2 * FlightSeconds * 0.5 * FMath::Lerp(1.0, LowRise, Low);
-	const double HeightRate = FMath::Lerp(HighHeightRate, LowHeightRate, Low);
+	// Ducking he needs his legs for speed and for the hit instead, so he looks after his height as usual, unless he thinks too seldom to get away with it.
+	const bool bDucks = Ducking() > 0;
+	const double Rise = SimUnits::GravityMps2 * FlightSeconds * 0.5 * FMath::Lerp(1.0, LowRise, bDucks && InTouch > 0.f ? 0.0 : Low);
+	const double HeightRate = FMath::Lerp(HighHeightRate, LowHeightRate, bDucks ? Low * (1 - Finely) : Low);
 	const double Climb = Body.Velocity.Z;
 	// A steady push that comes closest to both. Leaving at the right speed matters most.
 	const double Time = FMath::Max(Left, 0.05);

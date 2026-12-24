@@ -219,6 +219,8 @@ private:
 
 	// Running, in AthleteRun.cpp.
 	bool WantsToRun(const FSense& Body) const;
+	/** How far he ducks, 0 to 1: with the pads down, unless he means to wrap or to block. */
+	double Ducking() const;
 	/** Has met the one he means to wrap, and goes on pushing with his legs. */
 	bool IsDrivingThrough() const;
 	void StartRun(const FSense& Body);
