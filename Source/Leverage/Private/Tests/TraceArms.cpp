@@ -22,16 +22,17 @@ namespace
 	{
 		if (Args.Num() < 2)
 		{
-			UE_LOG(LogTemp, Display, TEXT("lev.TraceArms <wrap|low|far|fall|away|charge|meet|shove|hit|drop> <file without extension> [frames per second] [runner turned by degrees] [quit]"));
+			UE_LOG(LogTemp, Display, TEXT("lev.TraceArms <wrap|low|far|fall|away|charge|stiff|meet|shove|hit|drop> <file without extension> [frames per second] [runner turned by degrees] [Ns that throw the tackler in] [quit]"));
 			return;
 		}
 		const FString& What = Args[0];
 		auto Is = [&What](const TCHAR* Name) { return What == Name; };
 		const float Rate = Args.Num() > 2 && Args[2].IsNumeric() ? FMath::Max(5.f, FCString::Atof(*Args[2])) : 60;
 		const float Turn = Args.Num() > 3 && Args[3].IsNumeric() ? FCString::Atof(*Args[3]) : 0;
+		const float Ns = Args.Num() > 4 && Args[4].IsNumeric() ? FCString::Atof(*Args[4]) : 200;
 		TArray<FString> Lines[3];
 		{
-			FPairField Pair(Is(TEXT("far")) ? 1.3 : Is(TEXT("shove")) || Is(TEXT("drop")) ? 4 : Is(TEXT("charge")) || Is(TEXT("meet")) || Is(TEXT("hit")) ? 1.1 : 0.65, 0, Rate, Turn);
+			FPairField Pair(Is(TEXT("far")) ? 1.3 : Is(TEXT("shove")) || Is(TEXT("drop")) ? 4 : Is(TEXT("charge")) || Is(TEXT("meet")) || Is(TEXT("hit")) ? 1.1 : Is(TEXT("stiff")) ? 1.3 : 0.65, 0, Rate, Turn);
 			Pair.Each = [&]
 			{
 				for (int32 Who = 0; Who < 2; ++Who)
@@ -49,15 +50,17 @@ namespace
 					Lines[2].Add(FString::Printf(TEXT("%.4f,%d"), Pair.Clock, Pair.Ball->IsHeld()) + Place(Pair.Ball->GetBody()));
 				}
 			};
-			if (Is(TEXT("charge")) || Is(TEXT("meet")) || Is(TEXT("shove")) || Is(TEXT("hit")) || Is(TEXT("drop")))
+			if (Is(TEXT("charge")) || Is(TEXT("stiff")) || Is(TEXT("meet")) || Is(TEXT("shove")) || Is(TEXT("hit")) || Is(TEXT("drop")))
 			{
 				Pair.HandBall();
 			}
-			Pair.Run(1);
+			Pair.Run(0.7);
+			Pair.Runner->Intent.bStiffArm = Is(TEXT("stiff"));
+			Pair.Run(0.3);
 			FPlayerIntent& Intent = Pair.Tackler->Intent;
 			Intent.bWrap = !(Is(TEXT("meet")) || Is(TEXT("shove")) || Is(TEXT("hit")) || Is(TEXT("drop")));
 			Intent.PadLevel = Is(TEXT("low")) ? 1 : 0;
-			if (Is(TEXT("charge"))) { Pair.Tackler->Shove(Pair.Direction(0), 200); }
+			if (Is(TEXT("charge")) || Is(TEXT("stiff"))) { Pair.Tackler->Shove(Pair.Direction(0), Ns); }
 			if (Is(TEXT("meet"))) { Pair.Tackler->Shove(Pair.Direction(0), 80); }
 			if (Is(TEXT("hit"))) { Pair.Tackler->Shove(Pair.Direction(0), 400); }
 			if (Is(TEXT("shove"))) { Pair.Runner->Shove(Pair.Direction(90), 60); }

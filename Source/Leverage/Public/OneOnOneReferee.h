@@ -33,6 +33,13 @@ public:
 	/** Side with the ball in the current carry. */
 	int32 GetCarrierSide() const { return CarrierSide; }
 	AAthlete* GetPlayer(int32 Side) const { return Players[Side]; }
+	AFootball* GetBall() const { return Ball; }
+	/** Makes the pause before a carry, or the one after it, end earlier or later than usual. */
+	void EndPhaseIn(float Seconds) { PhaseEnds = PhaseTime + Seconds; }
+
+	/** How well the computer on the second side thinks: 0 easy, 1 normal, 2 hard. His body is always the same. */
+	static int32 GetLevel();
+	static void SetLevel(int32 Level);
 
 	/** The side a person plays, or INDEX_NONE to let the computer play both. */
 	int32 HumanSide = INDEX_NONE;
@@ -49,6 +56,7 @@ private:
 	OneOnOne::FCarry Carry;
 	EPhase Phase = EPhase::Final;
 	float PhaseTime = 0.f;
+	float PhaseEnds = 0.f;
 	int32 CarrierSide = 0;
 	FRandomStream Random;
 	TSharedPtr<FOneOnOneBrain> Brains[2];

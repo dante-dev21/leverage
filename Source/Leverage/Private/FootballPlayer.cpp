@@ -133,7 +133,7 @@ void AFootballPlayer::ReadHumanInput()
 	{
 		return;
 	}
-	Intent = HumanControl::Read(*PC, FRotator(0, CameraArm->GetRelativeRotation().Yaw, 0).RotateVector(HumanControl::Stick(*PC)));
+	Intent = HumanControl::Read(*PC, FRotator(0, CameraArm->GetRelativeRotation().Yaw, 0).RotateVector(HumanControl::Stick(*PC)), Ball != nullptr);
 	if (PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom))
 	{
 		Throw(22.f, 28.f);

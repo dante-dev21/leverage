@@ -16,12 +16,12 @@
 
 namespace
 {
-	FAutoConsoleCommand LabCommand(TEXT("lev.Lab"), TEXT("lev.Lab game | body | football"), FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
+	FAutoConsoleCommand LabCommand(TEXT("lev.Lab"), TEXT("lev.Lab game | body | football | block"), FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
 	{
 		if (const UWorld* World = LabField::RunningGame())
 		{
 			const FString Name = Args.Num() > 0 ? Args[0] : FString();
-			LabField::OpenLab(World, Name == TEXT("football") ? TEXT("LabGameMode") : Name == TEXT("body") ? TEXT("BodyLabGameMode") : TEXT("OneOnOneGameMode"));
+			LabField::OpenLab(World, Name == TEXT("football") ? TEXT("LabGameMode") : Name == TEXT("body") ? TEXT("BodyLabGameMode") : Name == TEXT("block") ? TEXT("BlockLabGameMode") : TEXT("OneOnOneGameMode"));
 		}
 	}));
 }

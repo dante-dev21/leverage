@@ -32,6 +32,10 @@
 
 **15. The game runs at 60 frames a second at most.** The athlete thinks once per frame and is tuned at 60. Uncapped, a fast PC reached almost 300, where it ran differently. Thinking inside the physics step would lift the cap (open item B).
 
+**16. One body and one set of muscles, all the time.** Running is not animated and tackling is not a separate physics mode. Switching between the two feels like two engines in one game. The price is that a cut takes as long as it takes to put a foot down. So quicker answers have to come from better footwork, not from animation and not from more of the help in decision 14.
+
+**17. Sounds are made in code,** like the looks (decision 13): `SoundCraft` works out every wave when the game starts. Nothing to license, nothing binary to merge.
+
 ## Open
 
 **A. How the body moves.** Muscle-driven poses from animation (Physics Control plugin, already enabled), or trained movement policies (Learning Agents plugin, experimental). Standing, stepping and running use neither (decisions 12 and 14). Keep working on the unhelped runner first, and fall back on these if it cannot get there.

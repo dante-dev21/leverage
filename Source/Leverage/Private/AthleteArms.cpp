@@ -1,6 +1,7 @@
-// What the athlete does with its arms and hands: balance, carry the ball, reach, wrap and hold.
-// Arms only ever pull with their own muscles. Links stand for a closed hand, and break when pulled harder than it can hold.
+// What the athlete does with its arms and hands: balance, carry the ball, reach and wrap. How hands hold on is in AthleteGrip.cpp.
+// Arms only ever pull with their own muscles. The ball sits in a link that breaks when pulled harder than the arm can hold.
 #include "Athlete.h"
+#include "AthletePads.h"
 #include "ArmReach.h"
 #include "AthleteParts.h"
 #include "BrokenLink.h"
@@ -19,7 +20,6 @@ using namespace AthleteParts;
 namespace
 {
 	// Live tuning from the console while the game runs.
-	TAutoConsoleVariable<float> CVarWrapReach(TEXT("lev.WrapReach"), 1.1f, TEXT("How near someone in front has to be before the arms go out to wrap them, metres between the middles of the bodies."));
 	TAutoConsoleVariable<float> CVarMeet(TEXT("lev.Meet"), 0.5f, TEXT("How firmly free hands meet someone who comes close, 0 to 1."));
 
 	// How the arm carries the ball: elbow in at the side, forearm under and outside the ball, hand over its front.
@@ -32,36 +32,17 @@ namespace
 	constexpr double CradleHand = -57;
 	const FVector BallOnRightForearm(0.095, -0.065, -0.06); // m
 
-	// Fingers, flesh and jersey give a few centimetres before they let go, so a hold is a spring rather than a bolt.
-	constexpr double GripStiffness = 30000; // N/m
-	constexpr double GripDamping = 600;     // N*s/m
-	constexpr double FingerReach = 0.03;    // how far from the hand something can be and still be grabbed, m
-	constexpr double BallStiffness = 8000;  // softer, or the ball alone landing on a rigid floor would tear itself loose
+	constexpr double BallStiffness = 8000;  // N/m. Stiffer, and the ball alone landing on a rigid floor would tear itself loose
 	constexpr double BallDamping = 20;
 
 	constexpr double ReachDamping = 0.05;   // of an arm that reaches or pulls, seconds: quicker than one that holds a pose
 	constexpr double WideM = 0.36;          // how far out a hand swings to get around someone
-	constexpr float GripRestSeconds = 0.5f; // before a hand that was pulled off can close again
-	constexpr float ArmGripSeconds = 0.12f; // pressed against an arm before a hand closes on it
 	constexpr double NoticeSeconds = 0.3;   // how far ahead the arms get ready for someone coming closer
 	constexpr double MeetReach = 1.0;      // m
 	constexpr double MeetSpeed = 60;       // cm/s
 	constexpr float MeetSeconds = 0.5f;    // how long the hands stay up
 	constexpr double CoverAt = 0.5;        // pad level from which a carrier puts both hands on the ball
 	constexpr double CoverReach = 0.2;     // from the middle of a hand to the middle of the ball it holds, m
-
-	/** A new link between two parts at a place. It holds nothing yet. */
-	UPhysicsConstraintComponent* MakeLink(AActor* Owner, UPrimitiveComponent* Mine, const FVector& Spot)
-	{
-		UPhysicsConstraintComponent* Link = NewObject<UPhysicsConstraintComponent>(Owner);
-		Link->SetupAttachment(Mine);
-		Link->RegisterComponent();
-		Link->SetWorldLocation(Spot);
-		Link->SetLinearXLimit(LCM_Free, 0);
-		Link->SetLinearYLimit(LCM_Free, 0);
-		Link->SetLinearZLimit(LCM_Free, 0);
-		return Link;
-	}
 
 	/** Makes a link pull its two parts together, and break when pulled harder than its limit. */
 	void MakeHold(UPhysicsConstraintComponent& Link, double Stiffness, double Damping, double LimitN)
@@ -74,17 +55,12 @@ namespace
 	}
 }
 
-int32 AAthlete::HandsHolding() const
-{
-	// Someone who has left the field is not held any more, even before the hands have noticed.
-	return WrapTarget.IsValid() ? (Grips[0] ? 1 : 0) + (Grips[1] ? 1 : 0) : 0;
-}
-
 void AAthlete::EndPlay(const EEndPlayReason::Type Reason)
 {
 	DropBall();
 	ReleaseGrip(0);
 	ReleaseGrip(1);
+	Pads::TakeOff(Padding);
 	Super::EndPlay(Reason);
 }
 
@@ -176,96 +152,6 @@ void AAthlete::UpdateBall()
 			BallLinks[Index]->DestroyComponent();
 			BallLinks.RemoveAt(Index);
 		}
-	}
-}
-
-void AAthlete::FeelTouch(UPrimitiveComponent* MyPart, const AActor* Touched, UPrimitiveComponent* TheirPart, const FVector& Location)
-{
-	const AAthlete* Other = WrapTarget.Get();
-	if (!Other || Other != Touched)
-	{
-		return;
-	}
-	const int32 Part = Other->Parts.IndexOfByKey(TheirPart);
-	if (Part == INDEX_NONE || Part == Head || Part == HandL || Part == HandR || Part == FootL || Part == FootR)
-	{
-		return; // too small to hold on to, or against the rules
-	}
-	const bool bArm = Part >= UpperArmL && Part <= HandR;
-	for (int32 Side = 0; Side < 2; ++Side)
-	{
-		// Trunk and legs make the better hold, so an arm touched in the same frame does not replace them.
-		if ((MyPart == Parts[Hands[Side]] || MyPart == Parts[Forearms[Side]]) && !(bArm && Touches[Side].Theirs.IsValid() && !Touches[Side].bArm))
-		{
-			Touches[Side] = {MyPart, TheirPart, TheirPart->GetComponentTransform().InverseTransformPositionNoScale(Location), bArm};
-		}
-	}
-}
-
-bool AAthlete::IsTouching(int32 Side) const
-{
-	const UPrimitiveComponent* Mine = Touches[Side].Mine.Get();
-	const UPrimitiveComponent* Theirs = Touches[Side].Theirs.Get();
-	if (!Mine || !Theirs || Theirs->GetOwner() != WrapTarget)
-	{
-		return false; // the arms may have turned to someone else since
-	}
-	// In a hard hit a hand can touch and be thrown off again within one frame.
-	FVector Nearest;
-	return Mine->GetClosestPointOnCollision(Theirs->GetComponentTransform().TransformPositionNoScale(Touches[Side].Spot), Nearest) < FingerReach * SimUnits::CmPerM;
-}
-
-void AAthlete::CloseGrip(int32 Side)
-{
-	UPrimitiveComponent* Mine = Touches[Side].Mine.Get();
-	UPrimitiveComponent* Theirs = Touches[Side].Theirs.Get();
-	UPhysicsConstraintComponent* Link = MakeLink(this, Mine, Theirs->GetComponentTransform().TransformPositionNoScale(Touches[Side].Spot));
-	MakeHold(*Link, GripStiffness, GripDamping, 0.5 * Profile.GripForceN);
-	Link->SetConstrainedComponents(Mine, NAME_None, Theirs, NAME_None);
-	Grips[Side] = Link;
-}
-
-void AAthlete::ReleaseGrip(int32 Side)
-{
-	if (Grips[Side])
-	{
-		Grips[Side]->DestroyComponent();
-		Grips[Side] = nullptr;
-	}
-	Touches[Side] = FTouch();
-}
-
-void AAthlete::UpdateGrips(float DeltaSeconds)
-{
-	for (int32 Side = 0; Side < 2; ++Side)
-	{
-		GripRest[Side] = FMath::Max(0.f, GripRest[Side] - DeltaSeconds);
-		const bool bPulledOff = Grips[Side] && HasBroken(*Grips[Side]);
-		if (bPulledOff)
-		{
-			GripRest[Side] = GripRestSeconds;
-		}
-		if (bPulledOff || !Intent.bWrap || !WrapTarget.IsValid())
-		{
-			ReleaseGrip(Side);
-		}
-	}
-	// A body that has gone limp keeps the hold it has, but does not grab again.
-	const bool bReach = Intent.bWrap && (bUp || FallTime < LimpAfterSeconds);
-	if (!IsWrapping())
-	{
-		WrapTarget = bReach ? FindInFront(CVarWrapReach.GetValueOnGameThread()) : nullptr;
-	}
-	for (int32 Side = 0; Side < 2; ++Side)
-	{
-		// A hand closes on what it touched during the last frame, and only then. It slides past an arm unless the arm stops it.
-		const bool bTouching = IsTouching(Side);
-		OnArm[Side] = bTouching && Touches[Side].bArm ? OnArm[Side] + DeltaSeconds : 0.f;
-		if (bReach && bTouching && !Grips[Side] && Side != BallSide && GripRest[Side] <= 0.f && (!Touches[Side].bArm || OnArm[Side] > ArmGripSeconds))
-		{
-			CloseGrip(Side);
-		}
-		Touches[Side] = FTouch();
 	}
 }
 
@@ -387,7 +273,8 @@ void AAthlete::PoseArms(float DeltaSeconds)
 	UpdateBall();
 	UpdateGrips(DeltaSeconds);
 
-	const bool bLimp = !bUp && FallTime > LimpAfterSeconds;
+	const bool bRising = Rising != ERise::Lying; // then getting up uses the arms
+	const bool bLimp = !bUp && !bRising && FallTime > LimpAfterSeconds;
 	// Hands come up for someone coming closer. A ball carrier keeps anyone near at arm's length.
 	const AAthlete* Meeting = bUp && !WrapTarget.IsValid() ? FindInFront(MeetReach) : nullptr;
 	if (Meeting && FVector::DotProduct(CentreOfMassVelocity() - Meeting->CentreOfMassVelocity(), Heading) > MeetSpeed)
@@ -402,7 +289,10 @@ void AAthlete::PoseArms(float DeltaSeconds)
 	// Arms go out to the sides, and swing against the way the body is tipping.
 	ArmsOut = FMath::FInterpTo(ArmsOut, bAlert ? 1.f : 0.f, DeltaSeconds, bAlert ? 10.f : 2.f);
 	const double SwingBack = 25 * FMath::Clamp(Balance.X / 0.15, -1.0, 1.0);
-	const bool bCover = Ball && !bLimp && Intent.PadLevel >= CoverAt && !Grips[1 - BallSide];
+	const AAthlete* Fending = Ball && bUp && Intent.bStiffArm && !Grips[1 - BallSide] ? FindToFend(1 - BallSide) : nullptr;
+	bArmOut &= Fending != nullptr;
+	ArmTurn = 0;
+	const bool bCover = Ball && !bLimp && !bRising && Intent.PadLevel >= CoverAt && !Grips[1 - BallSide] && !Fending;
 	if (Ball)
 	{
 		const double Reach = FVector::Dist(Parts[Hands[1 - BallSide]]->GetComponentLocation(), Ball->GetBody()->GetComponentLocation()) * SimUnits::MPerCm;
@@ -414,6 +304,10 @@ void AAthlete::PoseArms(float DeltaSeconds)
 		if (Side == BallSide)
 		{
 			CradleBall(bLimp ? 0.4 : 1.0);
+		}
+		else if (Fending)
+		{
+			StiffArm(Side, *Fending);
 		}
 		else if (bCover)
 		{
@@ -429,11 +323,11 @@ void AAthlete::PoseArms(float DeltaSeconds)
 		}
 		else if (!bUp)
 		{
-			// Reach for the ground, then go limp.
-			const double Strength = bLimp ? 0.05 : 1.0;
-			AimJoint(UpperArms[Side], bFellForward ? -85 : 45, 30 * Outward[Side], Strength);
-			AimJoint(Forearms[Side], -30, 0, Strength);
-			AimJoint(Hands[Side], FQuat::Identity);
+			PoseFallenArm(Side);
+		}
+		else if (bBlocking)
+		{
+			BlockArm(Side, DeltaSeconds);
 		}
 		else if (Meeting)
 		{
@@ -441,16 +335,13 @@ void AAthlete::PoseArms(float DeltaSeconds)
 		}
 		else if (bRunning)
 		{
-			// Each arm swings with the leg on the other side, which keeps the body from twisting.
-			const double Swing = FMath::Clamp((BendDeg(Thighs[1 - Side]) + 25) * 0.9, -45.0, 45.0);
-			AimJoint(UpperArms[Side], Swing, 12 * Outward[Side]);
-			AimJoint(Forearms[Side], -85 + 0.4 * Swing, 0);
-			AimJoint(Hands[Side], FQuat::Identity);
+			SwingArm(Side);
 		}
 		else
 		{
-			AimJoint(UpperArms[Side], SwingBack * ArmsOut, 35 * Outward[Side] * ArmsOut);
-			AimJoint(Forearms[Side], -20 - 40 * ArmsOut, 0);
+			const double InFront = Ball ? 0 : Readiness * (1 - ArmsOut); // of someone who waits for an opponent
+			AimJoint(UpperArms[Side], SwingBack * ArmsOut - 28 * InFront, (35 * ArmsOut + 8 * InFront) * Outward[Side]);
+			AimJoint(Forearms[Side], -20 - 40 * ArmsOut - 55 * InFront, 0);
 			AimJoint(Hands[Side], FQuat::Identity);
 		}
 	}

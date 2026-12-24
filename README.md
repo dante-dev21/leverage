@@ -10,7 +10,7 @@ Built with Unreal Engine 5.9 and C++.
 2. Build: `powershell -ExecutionPolicy Bypass -File Scripts\Build.ps1`
 3. Open: `powershell -ExecutionPolicy Bypass -File Scripts\Edit.ps1`, then press Play.
 
-Play opens **one on one**. Tab goes on to the **body lab**, then the **football lab**, then back.
+Play opens **one on one**. Tab goes on to the **body lab**, then the **football lab**, then the **blocking drill**, then back.
 
 Click inside the game view first, so it receives your keys.
 
@@ -22,10 +22,18 @@ You are number 27. Carry the ball 20 yards to the gold line, then stop the compu
 |---|---|---|
 | Run | WASD | Left stick |
 | Get low, and cover the ball | Left Ctrl | Left trigger |
-| Wrap up the runner (hold) | Left mouse | X / Square |
+| With the ball: stiff arm (hold) | Left mouse | X / Square |
+| Without it: wrap up the runner (hold) | Left mouse | X / Square |
+| Get up again, unless somebody holds you down | Hold a direction | Hold the left stick |
 | New match | R | Menu |
+| Skip a replay | Any key | Any button |
+| Easy, normal or hard opponent, from the next carry | 1, 2, 3 | |
+| Sound on or off | M | |
+| Replays on or off | V | |
 
-With the ball: cut late, because the defender commits before reaching you. Get low when you cannot avoid the hit. On defense: go through the runner, and start wrapping just before you get there.
+The first carry waits on a page with the rules until you press a key. A level changes how soon the computer reacts and how early it goes for the tackle, never its body.
+
+With the ball: cut late, because the defender commits before reaching you. A stiff arm keeps a slow or glancing tackler off, on the side of your free arm only, which is your left. Meanwhile that hand cannot cover the ball. Get low when you cannot avoid the hit. On defense: go through the runner, and start wrapping just before you get there.
 
 ### Body lab
 
@@ -35,7 +43,7 @@ One jointed athlete to push around.
 |---|---|
 | Shove (it stumbles and recovers) | Arrow keys |
 | Shove hard (it goes down) | Shift + arrow keys |
-| Stand up again | R |
+| Start again on his feet | R |
 | Move the camera | WASD and mouse |
 
 ### Football lab
@@ -46,9 +54,22 @@ You are the runner in blue. Three defenders of different sizes come after you.
 |---|---|---|
 | Run | WASD | Left stick |
 | Get low | Left Ctrl | Left trigger |
-| Wrap up an opponent (only without the ball) | Left mouse | X / Square |
+| Wrap up an opponent, or stiff arm him when you have the ball (hold) | Left mouse | X / Square |
 | Throw | Space | A / Cross |
 | Reset | R | Menu |
+
+### Blocking drill
+
+You are number 27. In one try you block: keep the computer off the gold spot behind you for four seconds. In the next you rush, and it blocks you. After four tries each way, whoever won more of them wins. A rusher who goes down or touches the line of the lane has lost the try.
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Step, and drive into him | WASD | Left stick |
+| Get low | Left Ctrl | Left trigger |
+| Hands on him, when you rush (hold) | Left mouse | X / Square |
+| Start again | R | Menu |
+
+A blocker's hands are always up. Stay between him and the spot, and get low before you meet him: the lower one gets under the other and drives him back. As the rusher, go around him early or go through him low.
 
 ## Docs
 

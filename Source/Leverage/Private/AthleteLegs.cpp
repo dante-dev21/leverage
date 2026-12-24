@@ -82,7 +82,7 @@ void AAthlete::AimLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hi
 	AimJoint(Feet[Side], Leg.Shank.Inverse() * FootRotation, 1, Damping);
 }
 
-void AAthlete::PushLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hip, const FVector& Ankle, const FVector& PressureM, const FVector& ForceN, double HoldPose, float DeltaSeconds, const FQuat& FootRotation)
+void AAthlete::PushLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hip, const FVector& Ankle, const FVector& PressureM, const FVector& ForceN, double HoldPose, float DeltaSeconds, const FQuat& FootRotation, const FVector& TurnNm)
 {
 	const double HalfFrame = 0.5 * DeltaSeconds;
 	const TConstArrayView<FSegmentPlan> Plan = Segments();
@@ -97,7 +97,7 @@ void AAthlete::PushLeg(int32 Side, const FQuat& PelvisRotation, const FVector& H
 		const FVector JointSpot = Bone.GetLocation() * SimUnits::MPerCm + Bone.GetRotation().RotateVector(Segment.Joint - Segment.Centre);
 
 		// For the ground to push back with this force, each joint has to hold against its turning effect.
-		const FVector TorqueNm = -FVector::CrossProduct(PressureM - JointSpot, ForceN);
+		const FVector TorqueNm = -FVector::CrossProduct(PressureM - JointSpot, ForceN) - TurnNm;
 		// The target stays put for the whole frame while the joint moves, so aim from where the joint will be halfway.
 		const FVector Spin = Parts[Chain[Link]]->GetPhysicsAngularVelocityInRadians() - Parts[Segment.Parent]->GetPhysicsAngularVelocityInRadians();
 		const FQuat Now = FQuat::MakeFromRotationVector(Parent.UnrotateVector(Spin) * HalfFrame) * Parent.Inverse() * Bone.GetRotation();
@@ -137,7 +137,7 @@ AAthlete::FSense AAthlete::Sense() const
 		const FVector Half = Foot.Size * 0.5;
 		Body.Sole[Side] = Centre.Z - FMath::Abs(Rotation.GetAxisX().Z) * Half.X - FMath::Abs(Rotation.GetAxisY().Z) * Half.Y - FMath::Abs(Rotation.GetAxisZ().Z) * Half.Z;
 	}
-	Body.Ground = bRunning ? GroundHeight(Body) : SwingSide == INDEX_NONE ? FMath::Min(Body.Sole[0], Body.Sole[1]) : Body.Sole[1 - SwingSide];
+	Body.Ground = bRunning || !bUp ? GroundHeight(Body) : SwingSide == INDEX_NONE ? FMath::Min(Body.Sole[0], Body.Sole[1]) : Body.Sole[1 - SwingSide];
 	Body.Height = FMath::Max(0.3, Body.Mass.Z - Body.Ground);
 	Body.Capture = ::Balance::CapturePoint(FVector2D(Body.Mass), FVector2D(Body.Velocity), Body.Height);
 	return Body;
@@ -239,7 +239,8 @@ void AAthlete::Think(float DeltaSeconds)
 	const bool bTipped = Parts[Pelvis]->GetUpVector().Z < 0.5 || Body.Pelvis.Z - Body.Ground < Collapsed;
 	if (bUp && bTipped)
 	{
-		bUp = false; // getting back up comes in a later step
+		bUp = false;
+		bFallen = true;
 		bFellForward = FVector::DotProduct(Body.Velocity, Heading) > 0;
 		SwingSide = INDEX_NONE;
 		GatherSide = INDEX_NONE;
@@ -250,9 +251,21 @@ void AAthlete::Think(float DeltaSeconds)
 	}
 	if (!bUp)
 	{
-		PoseFall(DeltaSeconds);
+		bBlocking = false;
+		PoseFall(Body, DeltaSeconds);
 		return;
 	}
+	if (WantsToBlock(Body))
+	{
+		if (!bBlocking)
+		{
+			StartBlock(Body);
+			Body = Sense();
+		}
+		Block(Body, DeltaSeconds);
+		return;
+	}
+	bBlocking = false;
 	if (WantsToRun(Body) && !bRunning)
 	{
 		StartRun(Body);
@@ -316,7 +329,8 @@ void AAthlete::PoseUpright(const FSense& Body, float DeltaSeconds)
 	const FVector2D Right(-Heading.Y, Heading.X);
 	const bool bStepping = SwingSide != INDEX_NONE;
 	bAlert = GatherSide == INDEX_NONE && (bStepping || PlantedTime < 0.6f || Balance.Size() > 0.08);
-	const double Low = FMath::Clamp(Intent.PadLevel, 0.f, 1.f);
+	const FReadyStance Ready = GetReady(DeltaSeconds);
+	const double Low = FMath::Max<double>(FMath::Clamp(Intent.PadLevel, 0.f, 1.f), Ready.Low);
 	Crouch = FMath::FInterpTo(Crouch, static_cast<float>((bAlert ? StepCrouch : StandCrouch) + LowCrouch * Low), DeltaSeconds, 8.f);
 
 	// Where the body should come to rest.
@@ -336,8 +350,8 @@ void AAthlete::PoseUpright(const FSense& Body, float DeltaSeconds)
 	{
 		Trim = FVector2D::ZeroVector;
 	}
-	Support += Trim;
-	const FQuat PelvisAim = FRotationMatrix::MakeFromXZ(Heading, FVector::UpVector).ToQuat();
+	Support += Trim + Right * Ready.Aside;
+	const FQuat PelvisAim = FRotationMatrix::MakeFromXZ(Heading, FVector::UpVector).ToQuat() * FQuat(FVector::RightVector, Ready.Tilt);
 	const FQuat PelvisNow = Parts[Pelvis]->GetComponentQuat();
 
 	// Stand as tall as the planted legs allow.
@@ -409,24 +423,8 @@ void AAthlete::PoseUpright(const FSense& Body, float DeltaSeconds)
 		AimLeg(Side, PelvisNow, Hip, Ankle, FlatFoot());
 	}
 
-	AimJoint(Abdomen, LowBendDeg * 0.5 * Low, 0);
-	AimJoint(Chest, LowBendDeg * 0.5 * Low, 0);
-	AimJoint(Head, -LowBendDeg * 0.5 * Low, 0);
-}
-
-void AAthlete::PoseFall(float DeltaSeconds)
-{
-	// Fold up and tuck the chin. Go limp once down.
-	FallTime += DeltaSeconds;
-	const bool bDown = FallTime > LimpAfterSeconds;
-	const double Legs = bDown ? 0.05 : 0.25;
-	for (int32 Side = 0; Side < 2; ++Side)
-	{
-		AimJoint(Thighs[Side], bDown ? -10 : -50, 0, Legs);
-		AimJoint(Shanks[Side], bDown ? 15 : 60, 0, Legs);
-		AimJoint(Feet[Side], 10, 0, Legs);
-	}
-	AimJoint(Abdomen, bFellForward ? 0 : 25, 0, Legs);
-	AimJoint(Chest, bFellForward ? 0 : 15, 0, Legs);
-	AimJoint(Head, bFellForward ? -25 : 35, 0, bDown ? 0.05 : 1.0);
+	const FQuat Bend(FVector::RightVector, FMath::DegreesToRadians(LowBendDeg * 0.5 * Low));
+	AimJoint(Abdomen, Bend * FQuat(FVector::UpVector, ArmTurn * AbdomenShare));
+	AimJoint(Chest, Bend * FQuat(FVector::UpVector, ArmTurn * (1 - AbdomenShare)));
+	LookAround(DeltaSeconds, -LowBendDeg * 0.5 * Low);
 }

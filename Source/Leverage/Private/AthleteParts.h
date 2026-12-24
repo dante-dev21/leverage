@@ -12,4 +12,5 @@ namespace AthleteParts
 	inline constexpr BodyPlan::ESegment Forearms[2] = {BodyPlan::ForearmL, BodyPlan::ForearmR};
 	inline constexpr BodyPlan::ESegment Hands[2] = {BodyPlan::HandL, BodyPlan::HandR};
 	inline constexpr double Outward[2] = {-1, 1}; // away from the body, along the right axis
+	inline constexpr double AbdomenShare = 0.4; // of a turn of the trunk. The chest does the rest
 }

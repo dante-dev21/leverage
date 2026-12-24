@@ -3,8 +3,9 @@
 
 namespace
 {
-	constexpr double ReactionSeconds = 0.2;
 	constexpr double ReachAheadSeconds = 0.35; // the arms start for the tackle this long before contact
+	constexpr double ArmsLengthM = 1.2;        // from body to body, where a stiff arm meets him
+	constexpr float StiffArmOften = 0.6f;
 	constexpr double BoundsAheadSeconds = 0.4;
 	constexpr double BoundsM = 1.3;            // from the sideline, where a runner turns back in
 	constexpr double CutRoomM = 4.2;           // to the sideline, or the cut goes the other way
@@ -15,7 +16,8 @@ namespace
 	}
 }
 
-FOneOnOneBrain::FOneOnOneBrain(int32 Seed)
+FOneOnOneBrain::FOneOnOneBrain(int32 Seed, const FSkill& Skill)
+	: ReactionSeconds(Skill.ReactionSeconds)
 {
 	FRandomStream Random(Seed);
 	DriftSide = Random.FRand() < 0.5f ? -1 : 1;
@@ -25,7 +27,9 @@ FOneOnOneBrain::FOneOnOneBrain(int32 Seed)
 	Fake = Random.FRandRange(0.f, 0.7f);
 	bPowerRun = Random.FRand() < 0.15f;
 	Approach = Random.FRandRange(0.6f, 1.f);
-	Commit = Random.FRandRange(0.02f, 0.25f);
+	Commit = Random.FRandRange(0.02f, 0.25f) * Skill.Haste;
+	bStiffArm = Random.FRand() < StiffArmOften;
+	ArmAhead = Random.FRandRange(-0.1f, 0.5f);
 }
 
 void FOneOnOneBrain::SeeLate(FSight& Now, double Seconds)
@@ -96,6 +100,13 @@ FPlayerIntent FOneOnOneBrain::Carry(FSight Now, double Seconds)
 		{
 			Direction = bCutting ? FVector2D(0.55, 0.85 * CutSide) : FVector2D(1, Fake * DriftSide);
 		}
+	}
+	const double Closing = FMath::Max(0.0, FVector2D::DotProduct(Now.MyVelocity - Now.TheirVelocity, To.GetSafeNormal()));
+	if (bStiffArm && Distance < ArmsLengthM + ArmAhead * Closing)
+	{
+		// Either the free hand covers the ball or it keeps him away.
+		Intent.bStiffArm = true;
+		Intent.PadLevel = 0;
 	}
 	const double Outside = FMath::Sign(Now.Me.Y);
 	const double Edge = OneOnOne::LaneHalfWidthM - FMath::Abs(Now.Me.Y + Now.MyVelocity.Y * BoundsAheadSeconds);

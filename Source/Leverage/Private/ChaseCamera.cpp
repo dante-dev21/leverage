@@ -8,11 +8,20 @@ namespace
 	constexpr double PitchDeg = -18;
 	constexpr double FocusHeightCm = 170; // above the head, so that an opponent straight ahead shows over it
 	constexpr double TurnRateDeg = 120;    // a second
-	constexpr double DownTurnRateDeg = 270; // once its own player is off his feet: nobody steers by the view any more
+	constexpr double DownTurnRateDeg = 270; // once its own player is off his feet: until he is up again, nobody steers by the view
 	constexpr double SwingDeg = 60;        // the view is swinging round while it has this far to go
 	constexpr double StickEdge = 0.25;     // a stick this far over means that way
 	constexpr double StickBack = 0.05;     // and goes on meaning it until it is back here
 	constexpr double TurnFromCm = 150;     // an opponent closer than this can be anywhere, so the view holds still
+
+	constexpr float StillFov = 75;
+	constexpr float WideFov = 81;      // at full speed
+	constexpr double WideFromCm = 250; // a second
+	constexpr double WideToCm = 650;
+	constexpr float ShakeDeg = 0.9f;   // at most
+	constexpr float ShakeSeconds = 0.13f;
+	constexpr float ShakeHz = 11;
+	constexpr double ShakeFarCm = 1500; // and nobody feels it further away
 }
 
 AChaseCamera::AChaseCamera()
@@ -20,7 +29,7 @@ AChaseCamera::AChaseCamera()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickGroup = TG_PostPhysics; // look at where the bodies are, not where they were
 	GetCameraComponent()->bConstrainAspectRatio = false;
-	GetCameraComponent()->SetFieldOfView(75.f);
+	GetCameraComponent()->SetFieldOfView(StillFov);
 }
 
 void AChaseCamera::Follow(const AAthlete* InMine, const AAthlete* InOpponent, bool bInFaceOpponent)
@@ -59,8 +68,9 @@ FVector AChaseCamera::Steer(const FVector& Stick)
 	const FVector Plain = FRotator(0, Yaw, 0).RotateVector(Stick);
 	const bool bBack = Way.X < -StickEdge;
 	const bool bSide = FMath::Abs(Way.Y) > StickEdge;
-	// Whoever holds forward wants to go wherever the view goes.
-	const bool bFree = !Mine.IsValid() || Way.X > 0.5;
+	// Whoever holds forward wants to go wherever the view goes. Whoever lies on the ground goes nowhere yet: when he is up again, the keys
+	// go by the view he sees then.
+	const bool bFree = !Mine.IsValid() || !Mine->IsUp() || Way.X > 0.5;
 	if (bFree || Way.X > -StickBack)
 	{
 		HeldBack = FVector::ZeroVector;
@@ -102,6 +112,16 @@ FVector AChaseCamera::Steer(const FVector& Stick)
 	return HeldBack * FMath::Max(0.0, -Stick.X) + HeldSide * FMath::Abs(Stick.Y);
 }
 
+void AChaseCamera::Jolt(const FVector& Where, float Hard)
+{
+	const float Felt = Hard * FMath::Max(0.0, 1 - FVector::Dist2D(Where, At) / ShakeFarCm);
+	if (Felt > Shake)
+	{
+		Shake = Felt;
+		ShakeTime = 0;
+	}
+}
+
 void AChaseCamera::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -114,5 +134,12 @@ void AChaseCamera::Tick(float DeltaSeconds)
 	const double Most = Mine->IsUp() ? TurnRateDeg : DownTurnRateDeg;
 	Yaw = FRotator::NormalizeAxis(Yaw + FMath::Clamp(Turn, -Most, Most) * DeltaSeconds);
 	const FRotator View(PitchDeg, Yaw, 0);
-	SetActorLocationAndRotation(At - View.Vector() * DistanceCm, View);
+	ShakeTime += DeltaSeconds;
+	Shake *= FMath::Exp(-DeltaSeconds / ShakeSeconds);
+	const float Swing = UE_TWO_PI * ShakeHz * ShakeTime;
+	const FRotator Shaken(ShakeDeg * Shake * FMath::Sin(Swing), 0.6f * ShakeDeg * Shake * FMath::Sin(0.8f * Swing), 0);
+	SetActorLocationAndRotation(At - View.Vector() * DistanceCm, View + Shaken);
+	const double Speed = Mine->CentreOfMassVelocity().Size2D();
+	const float Fov = FMath::Lerp(StillFov, WideFov, static_cast<float>(FMath::SmoothStep(WideFromCm, WideToCm, Speed)));
+	GetCameraComponent()->SetFieldOfView(FMath::FInterpTo(GetCameraComponent()->FieldOfView, Fov, DeltaSeconds, 2.f));
 }

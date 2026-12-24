@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AssetCompilingManager.h"
 #include "Misc/AutomationTest.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -26,8 +27,19 @@ struct FTestField
 
 		AStaticMeshActor* Floor = World->SpawnActor<AStaticMeshActor>(FVector(0, 0, -50), FRotator::ZeroRotator);
 		Floor->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
-		Floor->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+#if WITH_EDITOR
+		// Right after the start the engine may still be preparing the cube, and until then it is thin air: everybody would fall through.
+		UObject* const Waited[] = {Cube};
+		FAssetCompilingManager::Get().FinishCompilationForObjects(Waited);
+#endif
+		Floor->GetStaticMeshComponent()->SetStaticMesh(Cube);
 		Floor->GetStaticMeshComponent()->SetWorldScale3D(FVector(200, 200, 1));
+		FHitResult Hit;
+		if (!World->LineTraceSingleByObjectType(Hit, FVector(0, 0, 10), FVector(0, 0, -10), FCollisionObjectQueryParams::AllObjects))
+		{
+			UE_LOG(LogTemp, Error, TEXT("This test world has no floor. Do not trust what comes of it."));
+		}
 	}
 
 	~FTestField()

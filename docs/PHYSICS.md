@@ -14,9 +14,26 @@ Two bodies exist side by side. `AAthlete` is the realistic jointed body that pla
 
 **Stepping.** When the capture point stays outside the feet for 0.1 s, the body swings a leg to where the capture point will be when the foot lands. It can take several steps. Once steady, it shifts its weight and brings its feet back together.
 
+**Waiting.** Someone who stands and has an opponent on his feet 2 to 25 m away, in any direction, gets ready: knees and hips bend, the hips drop by 4 cm, the hands come up in front unless he has the ball, and he shifts his weight from foot to foot now and then. The lower stance also catches shoves with fewer steps than the straight one.
+
 **Getting low.** With the pads down, a standing body holds its hips 15 cm lower and bends its trunk forward.
 
-**Falling.** When the hips drop below 65 cm (50 cm for someone who got low on purpose) or tip past 60 degrees, it stops trying to stand. It bends its legs and reaches for the ground with its arms. Falling backwards it also curls up and tucks its chin. After two seconds it goes limp. It cannot get up yet.
+**Falling.** When the hips drop below 65 cm (50 cm for someone who got low on purpose) or tip past 60 degrees, it stops trying to stand. It bends its legs and reaches for the ground with its arms. Falling backwards it also curls up and tucks its chin. After two seconds it goes limp.
+
+**Getting up.** Someone who wants to go somewhere gets up again, in five parts. Lying on his back or side he puts a foot on the grass, pushes himself over with it and turns his trunk. On his front he brings his hands beside his chest and his knees under his hips, and pushes. Then he steps his feet under his weight, and stands up. Each part begins when the body is ready for it, and when one fails he goes back to an earlier one. Only his joints work, each within its strength, the planned push and the muscles that hold his pose together: the push he wants is shared over the places where hands, knees and feet touch the grass, never more than they can press or grip there. Nothing else lifts him, and there is no help until his hips are 72 cm up and his trunk is nearly straight. From there on he runs, with the help described below. It does not always work the first time. A short moment without a direction does not stop him, and once his feet come under him he finishes. He does not try to stand while two hands hold him, or while he holds someone himself. For the rules he stays down for the rest of the play.
+
+How well it works, tried with falls that start standing or running, each with its own direction, shove and time on the ground. Up means back on his feet and not down again in the next second and a half. The settings were found with falls from the first row, so the second row is the fairer one. Measure again with `lev.MeasureRise 60 10` and `lev.MeasureRise 60 10 40` in the console, also at 30 and 120, and update this table when the numbers change. `lev.TraceRise` records one of the falls to a file.
+
+| Falls | Up within 3 s | Within 5 s | Within 8 s |
+|---|---|---|---|
+| 60 fps | 7 of 35 | 18 | 25 |
+| 60 fps, falls never used for the settings | 10 of 36 | 19 | 24 |
+| 120 fps | 7 of 34 | 14 | 22 |
+| 120 fps, falls never used for the settings | 7 of 33 | 16 | 23 |
+| 30 fps | 2 of 35 | 4 | 7 |
+| 30 fps, falls never used for the settings | 4 of 36 | 4 | 5 |
+
+Until 24 December 2026 more of these falls ended on his feet, because his joints were too strong by mistake: a joint that had nothing left for its pose got a pose without any limit, up to four times its strength in a hip. Why it is so much worse at 30 fps is not known. In one try that got stuck there, his hips were up, his shoulders low and few places touched the grass, so he could not step.
 
 **What it can take.** Shoves last 0.15 s and act on the chest. Each was tried at four different moments, in four directions, at 30, 60 and 120 fps. Measure again with `lev.Measure 60 20 30 50 80 90 110 130 200` in the console, also at 30 and 120, and update this table when the numbers change.
 
@@ -32,7 +49,9 @@ Two bodies exist side by side. `AAthlete` is the realistic jointed body that pla
 
 - *The plan.* From the wanted direction and effort comes a wanted acceleration. Speeding up is limited by muscle, which fades with speed. Turning and braking are limited by grip. The body turns to face where it is going, but never its back to where it is still moving.
 - *The foot on the ground* pushes. The push that would give the wanted acceleration, hold the hips at height and keep the trunk at its lean becomes torques in the hip, knee and ankle, never more than the weakest of the three can hold. The pressure stays under the foot. A second, weaker pull keeps the leg in shape, and it comes on top: see "What is still faked".
-- *The foot in the air* swings to where the body will be when it lands, and sweeps back to meet the ground. A real runner also lands far out to the side for a cut and far back to speed up. This one does so by a few centimetres only, because more made him fall. That is the main reason why he needs help in cuts and starts. The knee folds first and reaches out late, so the toes clear the grass. The hips sink into a hard cut so that the leg can reach further.
+- *The foot in the air* swings to where the body will be when it lands, and sweeps back to meet the ground. A real runner also lands far out to the side for a cut and far back to speed up. This one does so by a few centimetres only, because more made him fall. That is the main reason why he needs help in cuts and starts. In a cut the inside foot may land up to 20 cm across the line of its hip. Kept on its own side it came down on the wrong side of the body and pushed him the wrong way, which wasted a whole step. The knee folds first and reaches out late, so the toes clear the grass. The hips sink into a hard cut so that the leg can reach further.
+- *The trunk* is not one block. The hips go forward a little with each leg and the shoulders turn the other way, driven by how far apart the thighs are. Into a turn the shoulders go ahead of the hips. All of it gets smaller when he jogs, carries the ball, gets low, touches someone or is thrown off balance, and at 30 fps, where he answers too late for more.
+- *Free arms* swing with the leg on the other side, hardest when he sets off.
 - *Getting low* brings the hips down by about 10 cm, leans the trunk forward, takes the bounce out of the stride and costs a third of the speed.
 
 **The help.** One leg at a time cannot yet do all of this, so while a foot is down the runner's trunk also gets help that comes from nowhere: at most 400 N along the ground, 300 N upwards, 500 N·m against tipping and 200 N·m against turning. At full speed it uses roughly 40% of that. It is the largest piece of cheating in the game, so:
@@ -47,25 +66,94 @@ What comes of it. Measure again with `lev.MeasureRun 60` and `lev.MeasureWeave 6
 
 | | 30 fps | 60 fps | 120 fps |
 |---|---|---|---|
-| Top speed | 5.2 to 5.6 m/s | 5.6 to 5.9 m/s | 5.7 to 6.1 m/s |
-| Reaches 4 m/s after | 1.1 to 1.4 s | 1.1 s | 1.1 s |
-| Turns 45 / 90 / 180 degrees at full speed in about | 0.6 / 1.3 / 1.6 s | 0.6 / 1.2 / 1.5 s | 0.5 / 1.3 / 1.4 s |
-| Stops from full speed within | 1.7 to 2.6 m, but fell once of 4 | 1.6 to 2.8 m | 2.2 to 3.1 m |
-| Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction | 15 | 2 | 1 |
-| Fell in 16 drills with the pads down | 0 | 0 | 0 |
-| Falls while changing direction at random all the time | every 54 s | every 131 s | every 129 s |
+| Top speed, of 12 runs each | 5.1 to 5.8 m/s, but fell 4 times | 5.6 to 6.0 m/s | 6.0 to 6.2 m/s |
+| Reaches 4 m/s after | 0.9 to 1.0 s | 0.7 s | 0.7 s |
+| Turns 45 / 90 / 180 degrees at full speed in about | 0.5 / 1.1 / 1.4 s | 0.5 / 1.2 / 1.4 s | 0.5 / 1.2 / 1.4 s |
+| Stops from full speed within | 2.0 to 3.6 m | 2.6 to 3.2 m | 2.6 to 2.9 m |
+| Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction. Three rounds | 8, 15 and 12 | 2, 4 and 5 | 1, 3 and 2 |
+| Fell in 16 drills with the pads down. Three rounds | 0, 0 and 0 | 0, 0 and 0 | 0, 0 and 0 |
+| Falls while changing direction at random all the time | every 52 s | every 97 s, and every 197 s in another 40 tries | every 55 s |
+
+How soon he answers a key at 60 fps, from `lev.MeasureAnswer 60`. The middle one of eight tries, in milliseconds after the key:
+
+| | 1 m/s changed | Half done | Nearly done |
+|---|---|---|---|
+| Cut 45 degrees | 200 | 483 | 1067 |
+| Cut 90 degrees | 183 | 833 | 1650 |
+| Turn back | 167 | 933 | 2217 |
+| Stop | 167 | 417 | 933 |
+
+What made him slow was mostly his legs, not a delay: a long last push with the leg far behind, where only the toes still press, and the inside foot landing on the wrong side in a cut. When speeding up he now takes shorter steps, pushes from early in the step, and plans with more of the grip. In a cut he plans with a little more grip. A 90 degree cut is still slow. Larger changes made him faster there, and made him fall.
 
 A change that should not matter at all moves the falls by two or three, so compare more than one run before believing a difference that small.
 
-The planted foot still slides at 0.6 to 1.1 m/s at full speed, and at half that when jogging. A real one hardly slides at all.
+The planted foot still slides at 0.6 to 1.2 m/s at full speed, and at half that when jogging. At 30 fps it is 0.9 to 2.6 m/s. A real one hardly slides at all.
 
-**Reaching.** An arm that goes for something solves where its shoulder and elbow have to be for the hand to get there, and its muscles pull it to that pose. Nothing moves the hand itself. Free hands come up in front when someone comes closer than about a metre. A ball carrier keeps his free arm up against anyone that near.
+**Looking.** The head turns first: a runner looks where the player wants to go, someone who waits or chases the ball carrier looks at him. The neck answers the movement of the chest, so the gaze stays level while the body rocks under it. Within 2 m of an opponent, on whichever side, or while he catches himself with a step, he braces his neck instead. Measure with `lev.MeasureAnswer 60`. Looking is only a pose: what he sees changes nothing that he does.
+
+**Reaching.** An arm that goes for something solves where its shoulder and elbow have to be for the hand to get there, and its muscles pull it to that pose. Nothing moves the hand itself. Free hands come up in front when someone comes closer than about a metre. A ball carrier brings his free arm up against anyone that near, at half strength. That is a reflex, not the stiff arm.
 
 **Carrying the ball.** The ball sits in the crook of one arm, against the ribs. A soft link to the forearm stands for the fingers and the squeeze of the arm. It gives a few centimetres and breaks above the carrier's ball grip, which is a fumble. The ball touches the ribs and the arm for real, so when the carrier lands on it they take the load, not the grip. The arm keeps its hold while the body falls.
 
 **Covering the ball.** A carrier who gets low lays his free hand over the ball. While it is there, the hold is twice as strong. Ripping it straight out takes about 30% more than from one arm, because the pull drags the ball out from under the hand. The price is having no arm free to keep a tackler away.
 
-**Wrapping up.** While a player means to wrap, his arms go wide around the nearest opponent in front of him and close behind his back: around the waist, or around the hips and thighs when his pads are low. A hand or forearm closes only on what it has really touched and is still against, with half of the grip force each. It takes hold of an arm only when that arm has stopped it for a moment. Both arms then pull in with their own muscles. A hand that is pulled off needs half a second before it can close again. A tackler who falls hangs on, and for two seconds keeps reaching for the one he was already reaching for, whichever way he lands. After that he only keeps the hold he has.
+**Stiff arm.** `AthleteStiffArm.cpp`. While a carrier means to keep someone away, his free arm is drawn back until the nearest opponent is about to come within reach. Then it goes out straight at the middle of his chest, and the elbow locks. The muscles are tensed: six times as stiff as in a loose arm, but no stronger. All that keeps the two apart is the palm on the chest, the bones behind it and the carrier's feet, so he is pushed back as hard as he pushes. A strong hit folds the elbow. A tackler can also slide off the hand, go under it or take hold of the arm. Nothing tells his hands to miss. Standing still, the carrier turns his free shoulder ahead, which makes the arm longer. On the run he keeps his shoulders square, because turning them cost him his balance. The free hand cannot cover the ball meanwhile. The ball stays under the same arm, so the other side is open.
+
+What comes of it at 60 fps, ten tries each. Measure again with `lev.MeasureStiffArm 60 free` (also `front`, `ball`, `low` and `run`). First number without the stiff arm, second with it.
+
+| Tackler thrown at a standing carrier | Got hold, of 10 | Carrier went down, of 10 |
+|---|---|---|
+| Free side, 1 m/s | 10, 3 | 0, 2 |
+| Free side, 2 m/s | 10, 10 | 9, 9 |
+| Free side, 3 m/s | 10, 10 | 10, 10 |
+| Free side, 4 m/s | 10, 10 | 10, 10 |
+| Front, 1 m/s | 10, 10 | 0, 2 |
+| Front, 2 to 4 m/s | 10, 10 | 10, 9 to 10 |
+
+| Computer's defender against a runner, starting this far ahead of him and 2.5 m to the side | Got hold, of 10 | Carrier went down, of 10 | Carried, m |
+|---|---|---|---|
+| Free side, 2.0 m | 9, 7 | 8, 7 | 6.8, 8.0 |
+| Free side, 2.5 m | 9, 7 | 8, 7 | 6.9, 8.3 |
+| Free side, 3.5 m | 10, 10 | 9, 10 | 5.0, 3.9 |
+| Free side, 5.0 m | 10, 10 | 10, 10 | 4.1, 4.0 |
+| Ball side, 2.0 m | 10, 10 | 6, 6 | 7.9, 8.0 |
+| Ball side, 2.5 m | 10, 7 | 9, 5 | 6.0, 11.4 |
+| Ball side, 3.5 m | 9, 10 | 10, 10 | 4.4, 4.1 |
+| Ball side, 5.0 m | 10, 10 | 10, 9 | 4.5, 5.8 |
+
+So it keeps off a slow tackler. Against one who comes at an angle from beside him it gains a metre or so on average, which ten tries cannot tell from chance, and against one who comes straight at him it gains nothing. It ought to do more than that. Someone who gets hold of the arm still pulls him in. At 30 fps it comes too late to help much.
+
+**Wrapping up.** While a player means to wrap, his arms go wide around the nearest opponent in front of him and close behind his back: around the waist, or around the hips and thighs when his pads are low. A hand or forearm closes only on what it has really touched and is still against. It takes hold of an arm only when that arm has stopped it for a moment. Both arms then pull in with their own muscles. A hand that comes off needs half a second before it can close again. A tackler who falls hangs on, and for two seconds keeps reaching for the one he was already reaching for, whichever way he lands. After that he only keeps the hold he has.
+
+**Holding and slipping.** A closed hand is a spring of a few centimetres between the hand and a spot on the other body, for the give of fingers, flesh and jersey. The physics limits how hard it can pull, in every step. Pulled along the skin harder than it can hold, the hand drags along like friction: it goes on resisting with four fifths of what it can hold, slides over the part it is on and on to the next, down from the hips over the thigh to the shin, and holds again when the pull lets up. The end of a part stops it only where no other part goes on. It comes off when it is pulled straight away from the body harder than it can hold and has given 5 cm, when there is no skin within 5 cm to slide on to, or when it is dragged along faster than 3 m/s. Nothing decides that a tackle works.
+
+How much a hand can hold depends on what it holds. The most is half of the grip force times this share:
+
+| Hand on | Share | Why |
+|---|---|---|
+| Chest | 0.55 | Broad and flat, a fistful of jersey |
+| Waist | 0.85 | An arm goes around it, and fingers find the belt |
+| Hips, thigh | 0.8 | Too thick for a hand, but not for the crook of an arm |
+| Shin | 0.95 | A hand hooks right around it |
+| Foot | 0.65 | A smooth shoe |
+| Arm | 0.69 | A hand closes around it, but it is bare, round and never still |
+
+Hands that meet on the far side of him, no more than 35 cm apart, clasp and hold a quarter more. All of these are estimates, set so that the computer against itself still scores in more than a third of its carries. No measurement of real tackles is behind them. `HoldShare` in `AthleteGrip.cpp` has them all.
+
+`lev.MeasureGrips` follows every hand while the computer plays itself. In four matches 31 of 38 holds slipped before they ended, and half of them lasted longer than 0.3 to 0.5 s, depending on the match. Before hands could slip that was 0.02 to 0.3 s. Only 8 of the 38 slid on to another part, most of them between hips, waist and chest. Mostly the two go down, or the hand comes off, before it gets that far.
+
+**Pads and flesh.** Where two athletes hit each other, they give a little. `AthletePads.cpp` works out in every physics step how far a damped spring of the stiffness of pads and flesh would let two parts sink into each other, and asks the contact solver for that instead of for no overlap at all. The solver still does the pushing, so a contact can only push and keeps its friction. In head-on hits at 10 to 12 m/s the chests sink 4 to 5 cm into each other, and no other two parts with pads sink in deeper. The solver pushes two parts apart by no more than 4.2 cm in one step, and the pads have to reckon with that: before they did, heads sank up to 14 cm into each other at 12 m/s. The ground, the ball, hands and forearms stay as hard as they were. Chaos has soft contacts of its own, but in 5.9 they are unfinished: parts sink in and nothing pushes back. Stiffness and damping are estimates. One tackler thrown at a standing carrier, once each, with `lev.MeasureHits`. `lev.Pads 0` takes the pads off, for the rows without them:
+
+| Hit | | Greatest force | Lasts | Chest of the carrier jolted |
+|---|---|---|---|---|
+| 4 m/s, head on | without pads | 12.5 kN | 4 ms | 39 g |
+| | with pads | 7.3 kN | 25 ms | 19 g |
+| 4 m/s, 20 cm to one side | without pads | 11.0 kN | 8 ms | 30 g |
+| | with pads | 4.2 kN | 67 ms | 11 g |
+| 6 m/s, head on | without pads | 22.0 kN | 12 ms | 71 g |
+| | with pads | 9.0 kN | 46 ms | 23 g |
+
+A hit to one side turns the carrier, but his hips, belly and chest turn nearly as one block: at 4 m/s the chest turns 62 degrees and only 6 of them against the hips. His neck bends by 20 degrees.
 
 Unreal reports a broken link only when it breaks in the last substep of a frame. `HasBroken` in `BrokenLink.cpp` asks the solver instead. Use it for any link that can break.
 
@@ -75,16 +163,36 @@ What comes of it, with a standing carrier, at 30, 60 and 120 fps. Measure again 
 |---|---|---|
 | 60 Ns | 0 | 0 |
 | 120 Ns | 11 | 0 |
-| 180 Ns | 38 | 0 |
-| 250 Ns | 48 | 2 |
+| 180 Ns | 48 | 1 |
+| 250 Ns | 48 | 1 |
 | 350 Ns | 48 | 3 |
 
 | Tackler thrown at him from 1.3 m | Got hold, of 36 | Carrier went down, of 36 | Lost the ball, of 36 |
 |---|---|---|---|
-| 1 m/s | 36 | 1 | 0 |
-| 2 m/s | 36 | 30 | 0 |
+| 1 m/s | 36 | 0 | 0 |
+| 2 m/s | 36 | 31 | 0 |
 | 3 m/s | 36 | 36 | 0 |
-| 4 m/s | 36 | 36 | 5 |
+| 4 m/s | 36 | 36 | 7 |
+
+**Blocking.** `AthleteBlock.cpp`. A player who means to block (`bBlock`) turns to the nearest opponent in front of him, with a wide base and bent hips, and moves in short steps. There is no help in it at all, touching someone or not.
+
+- *Feeling a push.* Whatever his legs should have done to his body and did not, the other one took. He puts his feet that much further back, as far as his legs reach.
+- *The hands* go inside, on the chest plate, elbows low. They push and never close. They push as hard as his weight ahead of his feet can hold against, so a man who is pushed upright pushes less and gets time to step.
+- *Low man wins* because an arm that straightens pushes along itself, from shoulder to hand. From below, that takes weight off the other one's feet and puts it on his own. From above it does the opposite. The code never compares who is lower.
+- *Staying square.* A sideways push through a foot that is not right under him also twists him. He cancels that by pushing a little back or forward with the same foot, or one each way with both. The ankle rolls only 15 degrees, so feet that land too far out would stand on their edge and spin.
+
+Three seconds of driving against someone of the same size, from the moment they meet, with `lev.MeasureBlock`, six starts each:
+
+| | Frame rate | The blocker gains | Still up after it: blocker, other |
+|---|---|---|---|
+| Blocker low, other tall | 30 | 1.62 m | 0 and 2 of 6 |
+| Blocker low, other tall | 60 | 1.74 m | 1 and 4 of 6 |
+| Blocker low, other tall | 120 | 1.60 m | 2 and 5 of 6 |
+| Both half low | 30 | 0.39 m | 5 and 4 of 6 |
+| Both half low | 60 | 0.33 m | 6 and 4 of 6 |
+| Both half low | 120 | 0.29 m | 6 and 6 of 6 |
+
+So the low man wins the ground, and then usually falls forward within three seconds of driving. In the drill, played by the computer against itself, the rusher reached the spot in 36 of 96 tries: 13 of 32 at 30 fps, 11 at 60 and 12 at 120. He was put down in 53, and the blocker fell in 27. Measure again with `lev.MeasureDrill 4 1 60`.
 
 ### What the numbers are based on
 
@@ -132,14 +240,22 @@ A low player leans further and pushes lower, so they win against an equal oppone
 | On the run, legs pass through each other, and hands and forearms through the thighs and hips | He never trips over his own feet | Finer steering of the swinging leg |
 | Running tops out near 6 m/s | Slower than a real ball carrier, who reaches 8 to 9 | A stronger, longer stride |
 | The ball's air forces are worked out once per frame | A throw flies a little differently at another frame rate | Working them out in every physics step |
+| A blocker moves sideways slowly: 0.4 to 0.5 m in the first 1.2 s | A quick rusher gets around him | Better sideways steps |
+| A blocker who drives a tall man back usually falls forward within three seconds | He wins the ground but not always the play | Bringing his feet along faster |
+| A blocker does not grab, and a rusher has no move with his hands to get rid of the blocker's | Rushing is through him or around him | A hand swipe |
 | The capsule player is one rigid shape | No arms, legs or bending. Tackles look like colliding posts | `AAthlete`, in the football lab too |
-| The athlete stays down | A fallen player is out of the play | Getting up |
+| He gets the full help of a runner as soon as his hips are 72 cm up, up to 500 N and 540 N·m in the first second and a half | The last bit of getting up is easier than it should be, and so is staying up | Standing up all the way before he runs |
+| Getting up is a fixed order of parts, and he does not step over or push off other players | It fails more often than a person's would, and always looks much the same | More ways to get up |
+| Held with two hands, he decides not to stand up | He never tries to tear himself loose from the ground | Trying: a hold can slip now, so the hands should decide it, not a count of them |
+| He knows about an opponent behind him | He gets ready for someone he cannot see, and braces his neck when that one comes within 2 m | Eyes, as proposed in [VISION](VISION.md) |
 | Muscles reach full strength at once and at any speed | Quick moves are a little too strong. Real torque takes time to build and fades with speed | Limits on torque build-up and torque at speed |
 | One strength per joint for leaning sideways and turning | Sideways strength is the same as bending strength | A limit per axis |
 | The athlete thinks once per frame | Below 30 fps it reacts late and falls more easily | Control inside the physics step |
 | The athlete assumes level ground and that its lowest foot is touching it | Lifted off its feet it still tries to push and step | A contact check under each foot |
 | Strengths are for a 100 kg athlete | Changing `MassKg` alone gives a body that is too strong or too weak | Strength that scales with size |
-| A closed hand is a link to the place it touched | It holds skin and jersey equally well, and lets go all at once instead of slipping | Fingers and friction |
+| The ball never changes arms | A stiff arm is no use against someone on the ball side | Passing it from one arm to the other in front of the belly |
+| A closed hand is a spring to a spot on the skin, and what it can hold is a table of estimates | It slips and drags, but cannot hook its fingers, regrip or lose one finger at a time | Fingers and friction |
+| Pads and flesh give as one spring for each pair of parts that touch | Hands and forearms are hard, and every other part is equally soft, a helmet as well as a belly | A stiffness for each part |
 | The ball jumps into the arm when it is taken, and passes through the carrier's own body until it is tucked | No bobbled handoffs | Physical hands |
 | Each foot is one flat box | No heel lift or push off the toes | A toe joint |
 | A low hold on the capsule player weakens his legs by a formula | He goes down when held low, but not because his legs are really caught | `AAthlete`, in the football lab too |
@@ -150,12 +266,18 @@ A low player leans further and pushes lower, so they win against an equal oppone
 
 ## Tests
 
-`Leverage.Body.*` checks the jointed athlete: it stands on its own legs, absorbs a 20 Ns shove from any side without a step, catches 50 to 75 Ns by stepping at 30, 60 and 120 fps, brings its feet back together afterwards, throws its arms outwards, goes down from 200 Ns, gets the same shove at any frame rate, and its knees and elbows never bend backwards.
+`Leverage.Body.*` checks the jointed athlete: it stands on its own legs, absorbs a 20 Ns shove from any side without a step, catches 50 to 75 Ns by stepping at 30, 60 and 120 fps, brings its feet back together afterwards, throws its arms outwards, goes down from 200 Ns, gets the same shove at any frame rate, and its knees and elbows never bend backwards. Knocked over in four directions it gets up within 8 s and runs on in more than half of the tries (at 30 fps in a few), without any help, and the referee still knows that it was down. No joint works harder than its strength while it gets up, and a moment between two keys does not make it give up. It stays down when it does not want to go anywhere, or when two hands hold it, and it can take hold of someone again after getting up. **That last one, `WrapsAgainAfterGettingUp`, fails for now:** it asks for 4 of 6 tries and gets 3, because he does not get up often enough in time.
 
-`Leverage.Run.*` lets it run, cut and stop at 30, 60 and 120 fps, upright and low and facing several ways, and asks for it to stay up in at least three of four (half at 30 fps, where it falls more), checks that the help stays within its limits, and that there is none while two athletes touch.
+`Leverage.Run.*` lets it run, cut and stop at 30, 60 and 120 fps, upright and low and facing several ways, and asks for it to stay up in at least three of four (half at 30 fps, where it falls more), checks that the help stays within its limits, and that there is none while two athletes touch. `Leverage.Run.AnswersQuickly` asks for 4 m/s within a second and for half of a 90 degree cut within 1.1 seconds, in the middle one of eight tries.
 
-`Leverage.Arms.*` puts two of them face to face, turned and away from the origin, mostly at 30, 60 and 120 fps. The ball stays tucked through light shoves, is ripped loose at its grip force, later when a hand covers it, and is an ordinary ball from then on. Both hands take hold of someone a step away, lower for a low tackler, and never of someone out of reach or behind. A hand holds only where it still is, and only the one it says it holds. A falling tackler pulls the other down with him, one who falls without a hold still gets one, a hold breaks at its limit and needs a moment before the next try, letting go frees both, and joints stay human in a hard tackle.
+`Leverage.Posture.*` checks at 30, 60 and 120 fps that the head answers a key within 0.11 s, before the shoulders and then the hips, that the shoulders and arms go against the legs, less when he jogs, that the gaze stays level, and that someone who waits for an opponent bends his knees, watches him and can still take a shove.
+
+`Leverage.Arms.*` puts two of them face to face, turned and away from the origin, mostly at 30, 60 and 120 fps. The ball stays tucked through light shoves, is ripped loose at its grip force, later when a hand covers it, and is an ordinary ball from then on. Both hands take hold of someone a step away, lower for a low tackler, and never of someone out of reach or behind. A hand holds only where it still is, and only the one it says it holds. A falling tackler pulls the other down with him, one who falls without a hold still gets one, a hold breaks at its limit and needs a moment before the next try, letting go frees both, and joints stay human in a hard tackle. A hand dragged down from the front, back or side of the hips passes the rim of the hips and of the thigh, and one dragged up the inner thigh lets go instead of jumping to skin that is far away. One pulled straight off lets go, and one pulled a little less than it can hold does not creep. A tackler with both arms around the legs stays on longer than a single hand on the chest. A hit takes tens of milliseconds, and in head-on hits at 10 to 12 m/s nobody goes through anybody and the two together keep their momentum. Pulled down along the leg harder and harder, a hand slides from the hips over thigh and shin, and goes on holding with about four fifths of what it can. One hand on the hips does not outlast one hand on the chest, although it can hold more: about 1.9 against 2.0 s, over 24 and 36 tries. That was measured once and is not a test. For the hips the runner had a ball under that arm, because otherwise the hand always found his forearm first. A stiff arm keeps a slow tackler from getting hold in time, a fast low one gets through it, it pushes both of them, it leaves the ball to one arm, and letting go brings it back.
 
 `Leverage.Physics.*` checks outcomes: a low player drives back an equal opponent, a heavier tackler takes away more speed, a wrapped runner loses ground, more so when he is held low, running alone never causes a fumble but ripping the ball out does, a throw carries a realistic distance, and a spiral holds its line while an unspun ball tumbles.
+
+`Leverage.Block.*` runs at 30, 60 and 120 fps. The lower of two equal athletes gains ground and both stay up for it, a blocker who shuffles right and left turns back within a second and stays up, nobody gets any help while both are up, a rusher with nobody in front of him gets there in time, and in the drill, all three rates together, both sides win their share. He also has to get at least 0.3 m to each side, and his feet never cross.
+
+`Leverage.Show.*` checks that every sound is clean, that watching, sound and replays change nothing in the physics, that the game goes on soon after the whistle, that one blow makes one sound, and that a replay shows, in slow motion, the hit that led to the tackle and the moment he is down, also after an escape, a long struggle or no hit at all.
 
 `Leverage.Game.*` lets the computer play whole matches against itself. Every match finishes, and both the carrier and the defender win their share. It also checks that keys keep their direction while the camera swings round.

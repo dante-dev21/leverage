@@ -3,9 +3,10 @@
 #include "ChaseCamera.h"
 #include "HumanControl.h"
 #include "LabField.h"
-#include "LabHud.h"
 #include "OneOnOneReferee.h"
 #include "SimUnits.h"
+#include "Show/MatchHud.h"
+#include "Show/MatchShow.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -13,7 +14,6 @@
 namespace
 {
 	constexpr int32 You = 0;
-	constexpr int32 Them = 1;
 
 	TAutoConsoleVariable<bool> CVarWatch(TEXT("lev.Watch"), false, TEXT("Let the computer play both sides of one on one."));
 
@@ -38,28 +38,13 @@ namespace
 		LabField::AddBox(World, FVector(Length + GoldCm * 0.5, 0, 0), FVector(GoldCm, Width, 6), Gold);
 		LabField::AddBox(World, FVector(Length + EndZone * 0.5, 0, 0), FVector(EndZone, Width, 2), FLinearColor(0.03f, 0.1f, 0.3f));
 	}
-
-	FString CallText(const OneOnOne::FCarry& Carry)
-	{
-		const int32 Yards = Carry.WholeYards();
-		const FString Gain = FString::Printf(TEXT(" after %d %s"), Yards, Yards == 1 ? TEXT("yard") : TEXT("yards"));
-		switch (Carry.GetCall())
-		{
-		case OneOnOne::ECall::Touchdown: return TEXT("TOUCHDOWN!");
-		case OneOnOne::ECall::Tackled: return TEXT("Down") + Gain;
-		case OneOnOne::ECall::OutOfBounds: return TEXT("Out of bounds") + Gain;
-		case OneOnOne::ECall::NoProgress: return TEXT("Stopped") + Gain;
-		case OneOnOne::ECall::Fumble: return TEXT("Fumble!");
-		default: return FString();
-		}
-	}
 }
 
 AOneOnOneGameMode::AOneOnOneGameMode()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	DefaultPawnClass = nullptr;
-	HUDClass = ALabHud::StaticClass();
+	HUDClass = AMatchHud::StaticClass();
 }
 
 void AOneOnOneGameMode::BeginPlay()
@@ -69,7 +54,15 @@ void AOneOnOneGameMode::BeginPlay()
 	PaintLane(GetWorld());
 	Camera = GetWorld()->SpawnActor<AChaseCamera>();
 	Referee = GetWorld()->SpawnActor<AOneOnOneReferee>();
+	Show = GetWorld()->SpawnActor<AMatchShow>();
+	Show->Watch(Referee, Camera);
 	StartMatch();
+	if (Referee->HumanSide != INDEX_NONE)
+	{
+		// The first carry waits until the first page has been read.
+		bWelcome = true;
+		Referee->EndPhaseIn(UE_BIG_NUMBER);
+	}
 }
 
 void AOneOnOneGameMode::StartMatch()
@@ -91,42 +84,25 @@ void AOneOnOneGameMode::Tick(float DeltaSeconds)
 		LabField::OpenLab(this, TEXT("BodyLabGameMode"));
 		return;
 	}
-	if (PC->WasInputKeyJustPressed(EKeys::R) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right))
+	// The mouse does not count for the first page: a click is needed before the game gets any keys.
+	if (PC->WasInputKeyJustPressed(EKeys::R) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right) || (bWelcome && AMatchShow::PressedAnything(*PC, false)))
 	{
+		bWelcome = false;
 		StartMatch();
+	}
+	if (AMatchHud* Hud = Cast<AMatchHud>(PC->GetHUD()))
+	{
+		Hud->Watch(Referee, Show);
+		Hud->bWelcome = bWelcome;
 	}
 
 	// The referee makes fresh bodies for every carry. Watching follows the ball carrier.
 	const bool bWatching = Referee->HumanSide == INDEX_NONE;
-	const bool bMyBall = Referee->GetCarrierSide() == You;
 	const int32 Followed = bWatching ? Referee->GetCarrierSide() : You;
 	Camera->Follow(Referee->GetPlayer(Followed), Referee->GetPlayer(1 - Followed), Followed != Referee->GetCarrierSide());
-	if (PC->GetViewTarget() != Camera)
+	if (PC->GetViewTarget() != Camera && !Show->IsReplaying())
 	{
 		PC->SetViewTarget(Camera);
 	}
-	Referee->HumanIntent = HumanControl::Read(*PC, Camera->Steer(HumanControl::Stick(*PC)));
-
-	const OneOnOne::FMatch& Match = Referee->GetMatch();
-	FString Banner;
-	switch (Referee->GetPhase())
-	{
-	case AOneOnOneReferee::EPhase::Set:
-		Banner = bMyBall ? TEXT("Your ball: reach the gold line") : TEXT("Defend: bring them down");
-		break;
-	case AOneOnOneReferee::EPhase::Whistle:
-		Banner = CallText(Referee->GetCarry());
-		break;
-	case AOneOnOneReferee::EPhase::Final:
-		Banner = FString(Match.Winner() == You ? TEXT("You win!") : Match.Winner() == Them ? TEXT("You lose.") : TEXT("A tie.")) + TEXT("  Press R to play again");
-		break;
-	default:
-		break;
-	}
-	const OneOnOne::FSide& Us = Match.Side(You);
-	const OneOnOne::FSide& Other = Match.Side(Them);
-	ALabHud::Show(PC, FString::Printf(TEXT("YOU %d TD, %d yd    THEM %d TD, %d yd    carry %d of %d"), Us.Touchdowns, Us.Yards, Other.Touchdowns, Other.Yards,
-		FMath::Min(OneOnOne::CarriesEach, FMath::Min(Us.Carries, Other.Carries) + 1), OneOnOne::CarriesEach),
-		bMyBall ? FLinearColor(0.3f, 0.85f, 0.85f) : FLinearColor(1.f, 0.75f, 0.45f),
-		bMyBall ? TEXT("WASD: run   Ctrl: get low and cover the ball   R: new match   Tab: body lab") : TEXT("WASD: run   Ctrl: get low   Hold left mouse: wrap up   R: new match   Tab: body lab"), Banner);
+	Referee->HumanIntent = HumanControl::Read(*PC, Camera->Steer(HumanControl::Stick(*PC)), Referee->GetCarrierSide() == You);
 }

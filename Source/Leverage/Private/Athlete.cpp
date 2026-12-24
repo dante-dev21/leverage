@@ -1,4 +1,5 @@
 #include "Athlete.h"
+#include "AthletePads.h"
 #include "Football.h"
 #include "SimUnits.h"
 #include "Components/BoxComponent.h"
@@ -94,6 +95,7 @@ void AAthlete::BeginPlay()
 	GEngine->SetMaxFPS(60); // the body thinks once a frame and is tuned at 60, so faster frames would make it run differently
 	const TConstArrayView<FSegmentPlan> Plan = Segments();
 	Heading = GetActorForwardVector().GetSafeNormal2D();
+	LastFacing = Heading.HeadingAngle();
 	Profile.MassKg = MassKg;
 
 	UPhysicalMaterial* Cleats = NewObject<UPhysicalMaterial>(this);
@@ -118,6 +120,7 @@ void AAthlete::BeginPlay()
 		ConnectJoint(Index);
 	}
 	PlantFeet();
+	Padding = Pads::PutOn(*this);
 }
 
 void AAthlete::ConnectJoint(int32 Index)
@@ -151,7 +154,7 @@ double AAthlete::StrengthNm(int32 Index, bool bBending) const
 	return (bBending ? Segment.BendNm : Segment.UnbendNm) * FMath::Max(0.f, CVarMuscle.GetValueOnGameThread());
 }
 
-void AAthlete::AimJoint(int32 Index, const FQuat& Relative, double Activation, double Damping)
+void AAthlete::AimJoint(int32 Index, const FQuat& Relative, double Activation, double Damping, double Tension, double MostNm)
 {
 	const FSegmentPlan& Segment = Segments()[Index];
 	const double Middle = (Segment.BendMaxDeg + Segment.BendMinDeg) * 0.5;
@@ -179,7 +182,9 @@ void AAthlete::AimJoint(int32 Index, const FQuat& Relative, double Activation, d
 	const double Scale = FMath::Max(0.0, Activation * CVarMuscle.GetValueOnGameThread()) * SimUnits::UETorquePerNm;
 	UPhysicsConstraintComponent* Joint = Joints[Index];
 	Joint->ConstraintInstance.SetAngularOrientationTarget(Target);
-	Joint->SetAngularDriveParams(Segment.StiffnessNm * Scale / ChaosDriveScale, Segment.StiffnessNm * Damping * Scale / ChaosDriveScale, (Pull < 0 ? Segment.UnbendNm : Segment.BendNm) * Scale);
+	const double Limit = FMath::Min((Pull < 0 ? Segment.UnbendNm : Segment.BendNm) * Scale, MostNm * SimUnits::UETorquePerNm);
+	const double Stiffness = Limit > 0 ? Segment.StiffnessNm * Tension * Scale / ChaosDriveScale : 0; // Chaos reads a limit of 0 as no limit at all
+	Joint->SetAngularDriveParams(Stiffness, Stiffness * Damping, FMath::Max(0.0, Limit));
 }
 
 void AAthlete::AimJoint(int32 Index, double BendDeg, double SideDeg, double Activation)
@@ -236,15 +241,7 @@ void AAthlete::NotifyHit(UPrimitiveComponent* MyPart, AActor* Touched, UPrimitiv
 	if (bGround && bFoot)
 	{
 		// Physics names one point of the sole. All of it that lies on the grass counts.
-		const FVector Half = Segments()[Part].Size * SimUnits::CmPerM * 0.5;
-		for (int32 Corner = 0; Corner < 8; ++Corner)
-		{
-			const FVector Spot = MyPart->GetComponentTransform().TransformPositionNoScale(FVector(Corner & 1 ? Half.X : -Half.X, Corner & 2 ? Half.Y : -Half.Y, Corner & 4 ? Half.Z : -Half.Z));
-			if (Spot.Z < Location.Z + 1)
-			{
-				Trodden += FVector2D(Spot);
-			}
-		}
+		Tread(Part, Location.Z + 1);
 	}
 	if (bGround && !bFoot && Part != HandL && Part != HandR)
 	{
@@ -259,6 +256,19 @@ void AAthlete::NotifyHit(UPrimitiveComponent* MyPart, AActor* Touched, UPrimitiv
 		InTouch = Other->InTouch = InTouchSeconds;
 	}
 	FeelTouch(MyPart, Touched, TheirPart, Location);
+}
+
+void AAthlete::Tread(int32 Foot, double BelowCm)
+{
+	const FVector Half = Segments()[Foot].Size * SimUnits::CmPerM * 0.5;
+	for (int32 Corner = 0; Corner < 8; ++Corner)
+	{
+		const FVector Spot = Parts[Foot]->GetComponentTransform().TransformPositionNoScale(FVector(Corner & 1 ? Half.X : -Half.X, Corner & 2 ? Half.Y : -Half.Y, Corner & 4 ? Half.Z : -Half.Z));
+		if (Spot.Z < BelowCm)
+		{
+			Trodden += FVector2D(Spot);
+		}
+	}
 }
 
 void AAthlete::Tick(float DeltaSeconds)
