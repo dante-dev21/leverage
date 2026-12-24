@@ -23,7 +23,8 @@ namespace
 	constexpr double AsideCm = 560; // on the sunny side
 	constexpr double EyeCm = 58;
 	constexpr double LookAtCm = 92;
-	constexpr double TogetherCm = 280; // players further apart than this do not both fit in
+	constexpr double TogetherCm = 250; // this far apart the players both fit in
+	constexpr double ApartCm = 450;    // and this far apart the picture is about the ball carrier alone
 }
 
 AReplay::AReplay()
@@ -197,9 +198,10 @@ const UPrimitiveComponent* AReplay::GetPart(int32 Side, ESegment Segment) const
 
 FVector AReplay::Focus() const
 {
-	const FVector One = GetPart(0, Pelvis)->GetComponentLocation();
-	const FVector Two = GetPart(1, Pelvis)->GetComponentLocation();
-	const FVector Middle = One + (Two - One).GetClampedToMaxSize(TogetherCm) * 0.5;
+	const FVector Carrier = GetPart(0, Pelvis)->GetComponentLocation();
+	const FVector ToOther = GetPart(1, Pelvis)->GetComponentLocation() - Carrier;
+	const double Together = 1 - FMath::SmoothStep(TogetherCm, ApartCm, ToOther.Size2D());
+	const FVector Middle = Carrier + ToOther * 0.5 * Together;
 	return FVector(Middle.X, Middle.Y, LookAtCm);
 }
 

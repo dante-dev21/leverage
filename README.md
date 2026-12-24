@@ -24,6 +24,12 @@ You are number 27. Carry the ball 20 yards to the gold line, then stop the compu
 | Get low, and cover the ball | Left Ctrl | Left trigger |
 | Wrap up the runner (hold) | Left mouse | X / Square |
 | New match | R | Menu |
+| Skip a replay | Any key | Any button |
+| Easy, normal or hard opponent, from the next carry | 1, 2, 3 | |
+| Sound on or off | M | |
+| Replays on or off | V | |
+
+The first carry waits on a page with the rules until you press a key. A level changes how soon the computer reacts and how early it goes for the tackle, never its body.
 
 With the ball: cut late, because the defender commits before reaching you. Get low when you cannot avoid the hit. On defense: go through the runner, and start wrapping just before you get there.
 

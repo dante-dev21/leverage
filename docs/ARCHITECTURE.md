@@ -22,10 +22,15 @@ AI, playbook and UI should each become their own module when they grow. Rules wa
 - `AFootballPlayer`: the older capsule player. Only the football lab still uses it.
 - `AFootball`: rigid body with air drag, lift, overturning torque and gyroscopic spin.
 - `AAthlete`: the jointed body that plays the game. Reads its parts, joints and strengths from `BodyPlan` in `LeverageSim`. Its code is split over `Athlete.cpp` (parts, joints, muscles), `AthleteLegs.cpp` (standing, stepping), `AthleteRun.cpp`, `AthleteArms.cpp` (ball, reaching, wrapping) and `AthleteLook.cpp`.
-- `AOneOnOneGameMode`: what Play opens. Paints the lane, reads the human's keys, shows the score.
+- `AOneOnOneGameMode`: what Play opens. Paints the lane and reads the human's keys.
 - `AOneOnOneReferee`: sets up each carry with fresh bodies, passes intent to both players, and asks `LeverageRules` for the call. It works without a screen, so tests play whole matches.
-- `FOneOnOneBrain`: the computer player. It sees places and speeds, a fifth of a second late, and writes intent like a human does. Each carry it draws a different plan. It gets no other advantage.
+- `FOneOnOneBrain`: the computer player. It sees places and speeds, a fifth of a second late, and writes intent like a human does. Each carry it draws a different plan. It gets no other advantage. The level of difficulty changes that delay and how early it goes for the tackle, nothing else.
 - `AChaseCamera`: behind the player you steer. It also says which way your keys point, because a held key must not change its meaning while the view swings round.
+- `AMatchShow`: everything around one on one that is only there to be seen and heard. It takes its turn after physics and never changes a body. The one thing it asks of the referee is a longer or shorter pause.
+  - `UHitWatch` tells blows, falls and steps from the contacts that physics reports, with their impulse.
+  - `UMatchSound` plays them. `SoundCraft` makes the waves from numbers when the game starts, so there are no sound files.
+  - `AReplay` keeps the last seconds of every body part and shows them on copies that have no physics. The real bodies are hidden meanwhile, and lie where they lie.
+  - `AMatchHud` draws the board, the calls, the help and the end.
 - `ABodyLabGameMode`: one athlete to shove around.
 - `ALabGameMode`: the football lab. A real match will get its own game mode.
 - `LabField`: the field and light that everything shares, built in code.

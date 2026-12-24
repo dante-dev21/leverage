@@ -4,6 +4,7 @@
 #include "OneOnOneBrain.h"
 #include "SimUnits.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 
 namespace
 {
@@ -13,6 +14,9 @@ namespace
 	constexpr double NearestGapM = 8 * OneOnOne::MPerYard;
 	constexpr double FarthestGapM = 12 * OneOnOne::MPerYard;
 	constexpr double AsideM = 1.5;
+
+	TAutoConsoleVariable<int32> CVarLevel(TEXT("lev.Level"), 1, TEXT("How well the computer thinks on the second side in one on one, from the next carry: 0 easy, 1 normal, 2 hard. The keys 1, 2 and 3 set it."));
+	const FSkill Skills[3] = {{0.38, 2.5}, {}, {0.1, 1}};
 
 	constexpr double StandingCm = 102.5; // height of the pelvis
 
@@ -24,6 +28,16 @@ AOneOnOneReferee::AOneOnOneReferee()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickGroup = TG_PrePhysics;
+}
+
+int32 AOneOnOneReferee::GetLevel()
+{
+	return FMath::Clamp(CVarLevel.GetValueOnGameThread(), 0, 2);
+}
+
+void AOneOnOneReferee::SetLevel(int32 Level)
+{
+	CVarLevel->Set(Level, ECVF_SetByConsole);
 }
 
 void AOneOnOneReferee::StartMatch(int32 Seed)
@@ -51,7 +65,7 @@ void AOneOnOneReferee::SetUpCarry()
 	{
 		const bool bCarrier = Side == CarrierSide;
 		Players[Side] = SetUpPlayer(Side, bCarrier ? FVector(0, 0, StandingCm) : Opposite, bCarrier ? 0.f : 180.f);
-		Brains[Side] = MakeShared<FOneOnOneBrain>(Random.RandHelper(MAX_int32));
+		Brains[Side] = MakeShared<FOneOnOneBrain>(Random.RandHelper(MAX_int32), Side == 1 ? Skills[GetLevel()] : FSkill());
 	}
 	Ball = GetWorld()->SpawnActor<AFootball>(FVector(0, 0, 300), FRotator::ZeroRotator, Params);
 	Players[CarrierSide]->TakeBall(Ball);

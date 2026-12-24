@@ -37,6 +37,10 @@ public:
 	/** Makes the pause before a carry, or the one after it, end earlier or later than usual. */
 	void EndPhaseIn(float Seconds) { PhaseEnds = PhaseTime + Seconds; }
 
+	/** How well the computer on the second side thinks: 0 easy, 1 normal, 2 hard. His body is always the same. */
+	static int32 GetLevel();
+	static void SetLevel(int32 Level);
+
 	/** The side a person plays, or INDEX_NONE to let the computer play both. */
 	int32 HumanSide = INDEX_NONE;
 	/** What that person wants. The referee passes it on while the ball is live. */

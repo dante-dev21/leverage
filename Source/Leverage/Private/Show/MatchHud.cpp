@@ -23,6 +23,8 @@ namespace
 	const FKeyHelp OnDefense[] = {{TEXT("W A S D"), TEXT("run")}, {TEXT("Ctrl"), TEXT("get low")}, {TEXT("Left mouse"), TEXT("hold to wrap him up")}};
 	const FKeyHelp Always[] = {{TEXT("R"), TEXT("new match")}, {TEXT("M"), TEXT("sound")}, {TEXT("V"), TEXT("replays")}, {TEXT("Tab"), TEXT("body lab")}};
 
+	const TCHAR* const LevelNames[3] = {TEXT("easy"), TEXT("normal"), TEXT("hard")};
+
 	constexpr int32 You = 0;
 	constexpr int32 Yards = 20; // to the gold line
 
@@ -292,6 +294,12 @@ void AMatchHud::DrawSwitches()
 		SwitchedAt = Now;
 		Switched = bReplays ? TEXT("replays on") : TEXT("replays off");
 	}
+	if (Level != AOneOnOneReferee::GetLevel())
+	{
+		Level = AOneOnOneReferee::GetLevel();
+		SwitchedAt = Now;
+		Switched = LevelNames[Level] + FString(bWelcome ? TEXT("") : TEXT(", from the next carry"));
+	}
 	if (Now - SwitchedAt < SwitchSeconds)
 	{
 		const float Right = Middle * 2 - 48;
@@ -304,7 +312,7 @@ void AMatchHud::DrawSwitches()
 void AMatchHud::DrawWelcome()
 {
 	constexpr float Wide = 1180;
-	constexpr float Tall = 640;
+	constexpr float Tall = 710;
 	const float Left = Middle - Wide * 0.5f;
 	const float Top = 540 - Tall * 0.5f;
 	Fill(0, 0, Middle * 2, 1080, FLinearColor(0, 0, 0, 0.35f));
@@ -330,12 +338,22 @@ void AMatchHud::DrawWelcome()
 	Column(TEXT("WITH THE BALL"), WithBall, TEXT("Cut late. He commits before he gets to you."), Left + 60, SideColor[0]);
 	Column(TEXT("ON DEFENSE"), OnDefense, TEXT("Run through him, and wrap just before you hit."), Middle + 30, SideColor[1]);
 
-	float X = Left + 60;
+	Write(TEXT("Opponent"), Left + 60, Rows + 278, 23, Paper);
+	float X = Left + 190;
+	for (int32 Choice = 0; Choice < 3; ++Choice)
+	{
+		const bool bChosen = Choice == AOneOnOneReferee::GetLevel();
+		const FString Digit = FString::FromInt(Choice + 1);
+		const float Long = DrawKey({*Digit, LevelNames[Choice]}, X, Rows + 274, 23, bChosen ? 1.f : 0.45f);
+		Fill(X, Rows + 322, bChosen ? Long : 0, 4, Gold);
+		X += Long + 34;
+	}
+	X = Left + 60;
 	for (const FKeyHelp& Help : Always)
 	{
 		X += DrawKey(Help, X, Top + Tall - 112, 18, 0.8f) + 34;
 	}
-	Write(TEXT("Press any key to start"), Middle, Top + Tall - 60, 32, Gold, 0.5f);
+	Write(TEXT("Press any other key to start"), Middle, Top + Tall - 60, 32, Gold, 0.5f);
 }
 
 void AMatchHud::DrawEnd()
