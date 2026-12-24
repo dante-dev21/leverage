@@ -20,7 +20,16 @@ Two bodies exist side by side. `AAthlete` is the realistic jointed body that pla
 
 **Getting up.** Someone who wants to go somewhere gets up again, in five parts. Lying on his back or side he puts a foot on the grass, pushes himself over with it and turns his trunk. On his front he brings his hands beside his chest and his knees under his hips, and pushes. Then he steps his feet under his weight, and stands up. Each part begins when the body is ready for it, and when one fails he goes back to an earlier one. Only his joints work, each within its strength: the push he wants is shared over the places where hands, knees and feet touch the grass, never more than they can press or grip there. Nothing else lifts him, and there is no help. It does not always work the first time. He does not try to stand while two hands hold him, or while he holds someone himself. For the rules he stays down for the rest of the play.
 
-How well it works, tried with falls that start standing or running, each with its own direction, shove and time on the ground, at 60 fps: 22 of 31 were on their feet within 5 s and stayed there, usually after 2 to 4.5 s. From the front it was 8 of 10, from the back 7 of 8, from the left side 5 of 7, from the right side 2 of 6. The settings were chosen with these same falls, so expect a little less. Not measured yet at 30 and 120 fps. Measure with `lev.MeasureRise 60 10` in the console, also at 30 and 120, and update this when the numbers change. `lev.TraceRise` records one of the falls to a file.
+How well it works, tried with falls that start standing or running, each with its own direction, shove and time on the ground. Up means back on his feet and not down again in the next second and a half. The settings were found with falls from the first row, so the second row is the fairer one. Measure again with `lev.MeasureRise 60 10` and `lev.MeasureRise 60 10 40` in the console, also at 30 and 120, and update this table when the numbers change. `lev.TraceRise` records one of the falls to a file.
+
+| Falls | Up within 3 s | Within 5 s | Within 8 s |
+|---|---|---|---|
+| 60 fps | 16 of 33 | 22 | 29 |
+| 60 fps, falls never used for the settings | 8 of 31 | 14 | 21 |
+| 120 fps | 11 of 33 | 19 | 26 |
+| 30 fps | 3 of 35 | 7 | 13 |
+
+It works best from the front and the back, and worst from the sides. Why it is so much worse at 30 fps is not known: softer pushes there made it worse still.
 
 **What it can take.** Shoves last 0.15 s and act on the chest. Each was tried at four different moments, in four directions, at 30, 60 and 120 fps. Measure again with `lev.Measure 60 20 30 50 80 90 110 130 200` in the console, also at 30 and 120, and update this table when the numbers change.
 
@@ -155,7 +164,7 @@ A low player leans further and pushes lower, so they win against an equal oppone
 
 ## Tests
 
-`Leverage.Body.*` checks the jointed athlete: it stands on its own legs, absorbs a 20 Ns shove from any side without a step, catches 50 to 75 Ns by stepping at 30, 60 and 120 fps, brings its feet back together afterwards, throws its arms outwards, goes down from 200 Ns, gets the same shove at any frame rate, and its knees and elbows never bend backwards. Knocked over in four directions it mostly gets up and runs on, without any help, and the referee still knows that it was down. It stays down when it does not want to go anywhere, or when two hands hold it, and it can take hold of someone again after getting up.
+`Leverage.Body.*` checks the jointed athlete: it stands on its own legs, absorbs a 20 Ns shove from any side without a step, catches 50 to 75 Ns by stepping at 30, 60 and 120 fps, brings its feet back together afterwards, throws its arms outwards, goes down from 200 Ns, gets the same shove at any frame rate, and its knees and elbows never bend backwards. Knocked over in four directions it gets up within 8 s and runs on in more than half of the tries (at 30 fps in a few), without any help, and the referee still knows that it was down. It stays down when it does not want to go anywhere, or when two hands hold it, and it can take hold of someone again after getting up.
 
 `Leverage.Run.*` lets it run, cut and stop at 30, 60 and 120 fps, upright and low and facing several ways, and asks for it to stay up in at least three of four (half at 30 fps, where it falls more), checks that the help stays within its limits, and that there is none while two athletes touch.
 
