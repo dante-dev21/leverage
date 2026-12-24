@@ -352,6 +352,7 @@ void AAthlete::Run(const FSense& Body, float DeltaSeconds)
 	TurnHeading(Velocity, DeltaSeconds);
 	const FVector2D Acceleration = WantedAcceleration(Velocity);
 	Stride(Body, Acceleration, DeltaSeconds);
+	FeelStride(DeltaSeconds);
 	bAlert = false;
 	RideHeight = FMath::FInterpConstantTo(RideHeight, static_cast<float>(RunHipM - LowDropM * Intent.PadLevel), DeltaSeconds, DropMps);
 
@@ -364,9 +365,8 @@ void AAthlete::Run(const FSense& Body, float DeltaSeconds)
 		}
 	}
 	Drive(Body, Acceleration, SwingNm, DeltaSeconds);
-	AimJoint(Abdomen, 0, 0);
-	AimJoint(Chest, 0, 0);
-	AimJoint(Head, -10, 0);
+	PoseTrunk();
+	LookAround(DeltaSeconds);
 }
 
 void AAthlete::TurnJoint(int32 Index, const FVector& TorqueNm)
@@ -470,7 +470,7 @@ void AAthlete::Drive(const FSense& Body, const FVector2D& Acceleration, const FV
 	FVector Error = FVector::ZeroVector;
 	for (int32 Index = 0; Index < 3; ++Index)
 	{
-		FQuat Off = TrunkAim * Parts[TrunkParts[Index]]->GetComponentQuat().Inverse();
+		FQuat Off = TrunkAim * FQuat(FVector::UpVector, TrunkTurn[Index]) * Parts[TrunkParts[Index]]->GetComponentQuat().Inverse();
 		Off.EnforceShortestArcWith(FQuat::Identity);
 		Error += Off.ToRotationVector() * TrunkShare[Index];
 	}

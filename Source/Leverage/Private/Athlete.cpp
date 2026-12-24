@@ -94,6 +94,7 @@ void AAthlete::BeginPlay()
 	GEngine->SetMaxFPS(60); // the body thinks once a frame and is tuned at 60, so faster frames would make it run differently
 	const TConstArrayView<FSegmentPlan> Plan = Segments();
 	Heading = GetActorForwardVector().GetSafeNormal2D();
+	LastFacing = Heading.HeadingAngle();
 	Profile.MassKg = MassKg;
 
 	UPhysicalMaterial* Cleats = NewObject<UPhysicalMaterial>(this);
