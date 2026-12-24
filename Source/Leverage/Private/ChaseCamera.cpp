@@ -4,9 +4,10 @@
 
 namespace
 {
-	constexpr double DistanceCm = 500;
-	constexpr double PitchDeg = -18;
-	constexpr double FocusHeightCm = 170; // above the head, so that an opponent straight ahead shows over it
+	// Low and close, because the grass that rushes past near the lens is most of what makes a runner look fast.
+	constexpr double DistanceCm = 420;
+	constexpr double PitchDeg = -11;
+	constexpr double FocusHeightCm = 165; // about at the head, and the lens above it, so that an opponent straight ahead shows over it
 	constexpr double TurnRateDeg = 120;    // a second
 	constexpr double DownTurnRateDeg = 270; // once its own player is off his feet: until he is up again, nobody steers by the view
 	constexpr double SwingDeg = 60;        // the view is swinging round while it has this far to go
@@ -14,10 +15,10 @@ namespace
 	constexpr double StickBack = 0.05;     // and goes on meaning it until it is back here
 	constexpr double TurnFromCm = 150;     // an opponent closer than this can be anywhere, so the view holds still
 
-	constexpr float StillFov = 75;
-	constexpr float WideFov = 81;      // at full speed
-	constexpr double WideFromCm = 250; // a second
-	constexpr double WideToCm = 650;
+	constexpr float StillFov = 74;
+	constexpr float WideFov = 90;      // at full speed
+	constexpr double WideFromCm = 200; // a second
+	constexpr double WideToCm = 800;
 	constexpr float ShakeDeg = 0.9f;   // at most
 	constexpr float ShakeSeconds = 0.13f;
 	constexpr float ShakeHz = 11;
