@@ -16,14 +16,24 @@
 
 **7. A simulation, not an arcade game.** When realism and convenience conflict, realism wins. No rubber-banding, hidden boosts or scripted drama. Assists may help the player's input, never the outcome.
 
-**8. One realistic body before teams.** Milestone 2 is a single jointed athlete with human proportions, joint limits and strength. The target is as close to real human movement as we can get. Nothing that needs many players starts until this body is convincing.
+**8. One realistic body before teams.** Everything is built on a single jointed athlete with human proportions, joint limits and strength. The target is as close to real human movement as we can get. Nothing that needs many players starts until this body is convincing.
 
 **9. Both developers work through Claude.** The docs and tests are the shared memory between the two, so they must stay accurate. See [COLLABORATION](COLLABORATION.md).
 
 **10. GitHub hosts the repository,** public, with Git LFS for assets. Check LFS storage limits before adding large art. Never commit personal details, keys or paid marketplace assets.
 
+**11. One on one is the first real goal.** A ball carrier against a defender that is fun for a few minutes, with realistic physics. Work that does not bring that closer waits. The rules of the game are written so that they do not care which body plays, so the game and the jointed body can be built side by side.
+
+**12. Our own balance controller.** The jointed athlete stands and steps by working out what push from the ground it needs and turning that into joint torques. It needs no recorded animation and no training, and every number in it means something physical.
+
+**13. The athlete's looks are sculpted in code.** `Source/Leverage/Private/Look` shapes the body and uniform from smooth solids and hangs one skin on the physics parts. It only follows them and takes no part in the physics. The shapes are ours, can be merged and reviewed, and need no modelling program. Only the two materials in `Content/Look` are assets, and `Scripts/MakeLookMaterials.py` makes them. `lev.Portrait` takes pictures without opening a window, to judge a change by.
+
+**14. The runner gets limited help for now.** Three ways to run were built side by side. The two without any help stayed on their feet but only jogged, at 2 to 4 m/s, or fell in cuts. So the game uses the third, which may push and turn its own trunk with a limited force that has no source in the real world. That bends rules 1, 2 and 7 in `CLAUDE.md`, so it is fenced in: the limits are fixed, the same for both players, the help is measured (`HelpForceN`, `HelpTorqueNm`), and it is off whenever two athletes touch, so no tackle is won or lost by it. `lev.Help 0` shows the body without it. The aim is to bring this to zero.
+
+**15. The game runs at 60 frames a second at most.** The athlete thinks once per frame and is tuned at 60. Uncapped, a fast PC reached almost 300, where it ran differently. Thinking inside the physics step would lift the cap (open item B).
+
 ## Open
 
-**A. How the body moves.** Muscle-driven poses from animation (Physics Control plugin, already enabled), or trained movement policies (Learning Agents plugin, experimental). Start with the first. Standing uses neither: a small balance controller aims the joints directly. The choice matters once the body has to step and run.
+**A. How the body moves.** Muscle-driven poses from animation (Physics Control plugin, already enabled), or trained movement policies (Learning Agents plugin, experimental). Standing, stepping and running use neither (decisions 12 and 14). Keep working on the unhelped runner first, and fall back on these if it cannot get there.
 
-**B. Fixed physics tick.** Player forces are currently applied per frame, so behaviour can vary slightly with frame rate. A jointed body is more sensitive to this. So far the shove limits of the jointed athlete are the same at 30, 60 and 120 fps, so this is not urgent. Measure again when it can step.
+**B. Fixed physics tick.** Player forces, and the ball's air forces, are currently applied per frame, so behaviour can vary slightly with frame rate. A jointed body is more sensitive to this. The jointed athlete stands and tackles about equally well at 30, 60 and 120 fps. The runner falls more at 30 and changes far above 120, which is why the game is capped at 60 (decision 15).

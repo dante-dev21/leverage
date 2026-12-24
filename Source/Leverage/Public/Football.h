@@ -34,8 +34,8 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
-	/** Runs every physics substep: a spinning ball moves too much in one frame for per-frame forces. */
-	void ApplyAir(float DeltaTime, FBodyInstance* BodyInstance);
+	/** Once a frame. The push then stays the same for all of that frame's physics steps. */
+	void ApplyAir();
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USphereComponent> Body;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USphereComponent> NoseFront;

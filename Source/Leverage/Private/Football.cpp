@@ -1,10 +1,13 @@
 #include "Football.h"
 #include "SimUnits.h"
+#include "Look/BallShape.h"
+#include "Look/LookMesh.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/App.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Physics/PhysicsInterfaceCore.h"
 #include "UObject/ConstructorHelpers.h"
@@ -40,13 +43,10 @@ AFootball::AFootball()
 	NoseFront = MakeNose(TEXT("NoseFront"), 9.5f);
 	NoseBack = MakeNose(TEXT("NoseBack"), -9.5f);
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Paint(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Kit(TEXT("/Game/Look/M_Kit.M_Kit"));
 	Visual = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Visual"));
 	Visual->SetupAttachment(Body);
-	Visual->SetStaticMesh(Sphere.Object);
-	Visual->SetMaterial(0, Paint.Object);
-	Visual->SetRelativeScale3D(FVector(0.28, 0.17, 0.17));
+	Visual->SetMaterial(0, Kit.Object);
 	Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
@@ -75,9 +75,15 @@ void AFootball::BeginPlay()
 
 	Body->SetGyroscopicTorqueEnabled(true); // without this a spiral is no more stable than a duck
 
-	if (UMaterialInstanceDynamic* Paint = Visual->CreateDynamicMaterialInstance(0))
+	if (FApp::CanEverRender())
 	{
-		Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.25f, 0.08f, 0.03f));
+		static UStaticMesh* Shape = nullptr; // shared by every ball for as long as the game runs
+		if (!Shape)
+		{
+			Shape = LookMesh::Solid(BallShape::Build(Params.LengthM, Params.DiameterM), Visual->GetMaterial(0));
+			Shape->AddToRoot();
+		}
+		Visual->SetStaticMesh(Shape);
 	}
 }
 
@@ -86,19 +92,15 @@ void AFootball::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (!bHeld)
 	{
-		FCalculateCustomPhysics Air;
-		Air.BindUObject(this, &AFootball::ApplyAir);
-		Body->BodyInstance.AddCustomPhysics(Air);
+		ApplyAir();
 	}
 }
 
-void AFootball::ApplyAir(float, FBodyInstance* BodyInstance)
+void AFootball::ApplyAir()
 {
-	const FVector Velocity = BodyInstance->GetUnrealWorldVelocity_AssumesLocked() * SimUnits::MPerCm;
-	const FVector Axis = BodyInstance->GetUnrealWorldTransform_AssumesLocked().GetUnitAxis(EAxis::X);
-	const FBallAero Aero = BallFlight::ComputeAero(Params, Velocity, Axis);
-	BodyInstance->AddForce(Aero.ForceN * SimUnits::UEForcePerN, false);
-	BodyInstance->AddTorqueInRadians(Aero.TorqueNm * SimUnits::UETorquePerNm, false);
+	const FBallAero Aero = BallFlight::ComputeAero(Params, Body->GetPhysicsLinearVelocity() * SimUnits::MPerCm, Body->GetForwardVector());
+	Body->AddForce(Aero.ForceN * SimUnits::UEForcePerN);
+	Body->AddTorqueInRadians(Aero.TorqueNm * SimUnits::UETorquePerNm);
 }
 
 void AFootball::Launch(const FVector& Velocity, float SpinRps)

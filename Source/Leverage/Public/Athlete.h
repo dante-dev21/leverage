@@ -1,19 +1,28 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Actor.h"
+#include "GameFramework/Pawn.h"
+#include "Balance.h"
 #include "BodyPlan.h"
+#include "PlayerIntent.h"
 #include "Athlete.generated.h"
 
+class AFootball;
+class UAthleteSkin;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class UPhysicsConstraintComponent;
 class UPrimitiveComponent;
 
 /**
  * An athlete made of 16 rigid parts and 15 joints driven by muscles with limited strength.
- * Nothing holds the body up except its own legs pushing on the ground.
+ * Standing, stepping and falling, nothing holds the body up except its own legs pushing on the ground. When its weight is about
+ * to leave its feet, it swings a leg to where it can catch itself. On the run it still needs a limited push and turn on its trunk
+ * that do not come from its legs: see "The help" in docs/PHYSICS.md. There is none of it while two athletes touch.
+ * The code is in five files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthleteArms.cpp and AthleteLook.cpp.
  */
 UCLASS()
-class LEVERAGE_API AAthlete : public AActor
+class LEVERAGE_API AAthlete : public APawn
 {
 	GENERATED_BODY()
 
@@ -27,6 +36,13 @@ public:
 
 	/** False once balance is lost and the body is falling or down. */
 	bool IsUp() const { return bUp; }
+	/** What a referee calls down: something other than a hand or a foot has touched the ground, or the body has lain on someone for a while. */
+	bool IsDown() const { return bTouchedDown || (!bUp && FallTime > LimpAfterSeconds * 0.5f); }
+	/** The ground this body has touched so far, with hands and feet too: from corner to corner, cm. */
+	const FBox2D& GetTrodden() const { return Trodden; }
+	bool IsStepping() const { return SwingSide != INDEX_NONE; }
+	/** Steps taken to catch a fall. Tidying up the stance afterwards does not count. */
+	int32 StepsTaken() const { return Steps; }
 
 	FVector CentreOfMass() const;
 	FVector CentreOfMassVelocity() const;
@@ -35,23 +51,213 @@ public:
 	double BendDeg(BodyPlan::ESegment Segment) const;
 	UPrimitiveComponent* GetPart(BodyPlan::ESegment Segment) const { return Parts[Segment]; }
 
+	/** Tucks the ball under the nearer free arm. It stays there until something pulls it away harder than the ball grip. */
+	bool TakeBall(AFootball* InBall);
+	void DropBall();
+	AFootball* GetBall() const { return Ball; }
+
+	/** Hands that have closed on another athlete. Only a hand or forearm that touched them can hold on. */
+	int32 HandsHolding() const;
+	bool IsWrapping() const { return HandsHolding() > 0; }
+	AAthlete* GetHeld() const { return IsWrapping() ? WrapTarget.Get() : nullptr; }
+
+	/** Any push on the body that did not come through its joints or from touching something, averaged over the last frame. Zero means every step is real. */
+	FVector HelpForceN() const { return HelpN; }
+	FVector HelpTorqueNm() const { return HelpNm; }
+
+	/** What the body weighs. Profile.MassKg follows this. */
 	UPROPERTY(EditAnywhere) float MassKg = 100.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FAthleteProfile Profile;
+	UPROPERTY(EditAnywhere) FLinearColor JerseyColor = FLinearColor(0.01f, 0.22f, 0.22f);
+	UPROPERTY(EditAnywhere) FLinearColor TrimColor = FLinearColor(0.75f, 0.7f, 0.58f); // number, stripes, cuffs
+	UPROPERTY(EditAnywhere) FLinearColor PantsColor = FLinearColor(0.46f, 0.36f, 0.22f);
+	UPROPERTY(EditAnywhere) FLinearColor HelmetColor = FLinearColor(0.10f, 0.008f, 0.022f);
+	UPROPERTY(EditAnywhere) FLinearColor SkinColor = FLinearColor(0.24f, 0.115f, 0.065f);
+	UPROPERTY(EditAnywhere, meta = (ClampMin = 0, ClampMax = 99)) int32 JerseyNumber = 27;
+	/** Call after changing colours or the number of an athlete that is already on the field. */
+	void PaintLook();
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) FPlayerIntent Intent;
+
+	virtual void NotifyHit(UPrimitiveComponent* MyPart, AActor* Touched, UPrimitiveComponent* TheirPart, bool bSelfMoved, FVector Location, FVector Normal, FVector Impulse, const FHitResult& Hit) override;
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	struct FShove
+	{
+		FVector ForceN;
+		float SecondsLeft;
+	};
+
+	static constexpr double DampingTime = 0.1; // of a joint holding a pose, seconds
+	static constexpr float LimpAfterSeconds = 2.f; // of falling
+	static constexpr float InTouchSeconds = 0.25f; // a contact counts this long, because bodies bounce
+
+	/** What the body can feel, in metres. Sides are 0 for left and 1 for right. */
+	struct FSense
+	{
+		FVector Mass;
+		FVector Velocity;
+		FVector Pelvis;
+		FVector2D Capture;
+		FVector2D Foot[2];
+		FVector Ankle[2];
+		double Sole[2];
+		double Ground;
+		double Height;
+	};
+
+	void CreateLook();
 	void ConnectJoint(int32 Index);
-	/** Aims the muscles of one joint. Activation scales their strength and stiffness. */
-	void SetMuscle(int32 Index, double BendDeg, double SideDeg, double Activation);
-	void UpdateBalance(float DeltaSeconds);
+	/** The most a joint can turn its bone with, one way or the other. */
+	double StrengthNm(int32 Index, bool bBending) const;
+	void PlantFeet();
+	/** On the run, legs brush past each other and arms past the hips. The body does not steer finely enough to avoid it. */
+	void LetLimbsPass();
+	/** Undoes that for every two limbs that have come clear of each other. */
+	void LetLimbsTouch();
+	/**
+	 * Aims the muscles of one joint at a rotation relative to its parent, kept inside the joint's range.
+	 * Activation scales strength and stiffness. Damping is how strongly the joint resists moving, in seconds of stiffness.
+	 */
+	void AimJoint(int32 Index, const FQuat& Relative, double Activation = 1, double Damping = DampingTime);
+	void AimJoint(int32 Index, double BendDeg, double SideDeg, double Activation = 1);
+	::Balance::FLegPose SolveLeg(const FVector& Hip, const FVector& Ankle) const;
+	/** Poses a leg in the air so its ankle reaches a place. */
+	void AimLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hip, const FVector& Ankle, const FQuat& FootRotation);
+	/** Pushes on the ground with a planted leg so that it answers with a force at a point. Hold pose, 0 to 1, is how firmly it also keeps its shape. */
+	void PushLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hip, const FVector& Ankle, const FVector& PressureM, const FVector& ForceN, double HoldPose, float DeltaSeconds, const FQuat& FootRotation);
+
+	FSense Sense() const;
+	/** Height of the turf under the body, which may be in the air. */
+	double GroundHeight(const FSense& Body) const;
+	FQuat FlatFoot() const;
+	void Think(float DeltaSeconds);
+	/** Picks where the swinging foot should land. Miss is how far that is from where the body needs it. */
+	FVector2D ChooseLanding(const FSense& Body, int32 Swing, double SecondsLeft, double& Miss) const;
+	void StartStep(const FSense& Body);
+	/** Once steady in an awkward stance, shifts the weight onto one foot and brings the other beside it. */
+	void Gather(const FSense& Body, float DeltaSeconds);
+	void PoseUpright(const FSense& Body, float DeltaSeconds);
+	void PoseFall(float DeltaSeconds);
+	void PoseArms(float DeltaSeconds);
+
+	/** Where another athlete is as a pair of arms sees it: distances along the ground, or along their body if they are lying down. */
+	struct FOpponent
+	{
+		FVector Forward; // from this body to theirs
+		FVector Right;
+		FVector Up;
+	};
+	FOpponent Face(const AAthlete& Other, const FVector& Where) const;
+	/** The nearest other athlete roughly in front, or while falling only the one already reached for. The faster they come closer, the earlier the arms notice. */
+	AAthlete* FindInFront(double ReachM) const;
+	/** Remembers where a hand or forearm touched the athlete it is reaching for. */
+	void FeelTouch(UPrimitiveComponent* MyPart, const AActor* Touched, UPrimitiveComponent* TheirPart, const FVector& Location);
+	void UpdateBall();
+	void UpdateGrips(float DeltaSeconds);
+	/** Whether a hand or forearm is still where it touched the athlete it is reaching for. */
+	bool IsTouching(int32 Side) const;
+	void CloseGrip(int32 Side);
+	void ReleaseGrip(int32 Side);
+	FVector Shoulder(int32 Side) const; // metres
+	/** Aims an arm so that its hand goes to a place, in metres. */
+	void AimArm(int32 Side, const FVector& Hand, const FVector& ElbowSide, double HandBendDeg, double Strength, double Damping);
+	void ReachAround(int32 Side);
+	void PullIn(int32 Side);
+	void MeetContact(int32 Side, const AAthlete& Other);
+	void CradleBall(double Strength);
+	/** Lays the free hand over the ball. While it is there, both hands hold on. */
+	void CoverBall(int32 Side);
+
+	// Running, in AthleteRun.cpp.
+	bool WantsToRun(const FSense& Body) const;
+	void StartRun(const FSense& Body);
+	void StopRun(const FSense& Body);
+	void Run(const FSense& Body, float DeltaSeconds);
+	void TurnHeading(const FVector2D& Velocity, float DeltaSeconds);
+	/** The change of speed the player wants, no more than muscle and grip allow. m/s^2 */
+	FVector2D WantedAcceleration(const FVector2D& Velocity) const;
+	/** Moves the gait on: which foot is down, which is in the air, and when that changes. */
+	void Stride(const FSense& Body, const FVector2D& Acceleration, float DeltaSeconds);
+	double SecondsToLanding(int32 Side) const;
+	/** Pushes off the ground with the planted leg. What the leg cannot do of the push, the lift and the turning, the help does within its limits. */
+	void Drive(const FSense& Body, const FVector2D& Acceleration, const FVector& SwingNm, float DeltaSeconds);
+	/** Turns a joint with a torque instead of towards a pose. The caller keeps that within its strength, but AimJoint on the same joint comes on top. */
+	void TurnJoint(int32 Index, const FVector& TorqueNm);
+	FVector DriveLeg(int32 Side, const FVector& PressureM, const FVector& WantedN, const FQuat& FootRotation, bool bApply, float DeltaSeconds);
+	FVector SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acceleration, float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPrimitiveComponent>> Parts;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPhysicsConstraintComponent>> Joints;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UAthleteSkin> Skin;
+	UPROPERTY() TObjectPtr<UMaterialInterface> KitMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Paint;
 
 	FVector2D Balance = FVector2D::ZeroVector;
-	FVector ShoveForceN = FVector::ZeroVector;
-	float ShoveTimeLeft = 0.f;
-	float OffBalanceTime = 0.f;
+	TArray<FShove> Shoves;
 	bool bUp = true;
+	bool bFellForward = false;
+	bool bTouchedDown = false;
+	FBox2D Trodden = FBox2D(ForceInit);
+	bool bAlert = false; // busy keeping its balance
+	FVector HelpN = FVector::ZeroVector;
+	FVector HelpNm = FVector::ZeroVector;
+
+	FVector Heading = FVector::ForwardVector;
+	int32 Steps = 0;
+	int32 SwingSide = INDEX_NONE;  // the foot in the air
+	int32 GatherSide = INDEX_NONE; // the foot being brought back to a resting stance
+	FVector SwingStart = FVector::ZeroVector;
+	FVector2D Landing = FVector2D::ZeroVector;
+	FVector2D StandingSpot[2] = {FVector2D::ZeroVector, FVector2D::ZeroVector}; // where each ankle stands
+	FVector2D Trim = FVector2D::ZeroVector; // correction learned while standing still, m
+	float StepTime = 0.f;
+	float StepSeconds = 0.2f;
+	float GatherTime = 0.f;
+	float PlantedTime = 1.f; // since the last step
+	float OutsideTime = 0.f;
+	float FallTime = 0.f;
+	float Crouch = 0.f;
+	float Lowered = 0.f; // how much lower than usual the legs hold the pelvis on purpose, m
+	float ArmsOut = 0.f;
+
+	/** Where a hand or forearm last touched the athlete it is reaching for. */
+	struct FTouch
+	{
+		TWeakObjectPtr<UPrimitiveComponent> Mine;
+		TWeakObjectPtr<UPrimitiveComponent> Theirs;
+		FVector Spot = FVector::ZeroVector; // in their part's own space
+		bool bArm = false;
+	};
+	UPROPERTY() TObjectPtr<AFootball> Ball;
+	UPROPERTY() TArray<TObjectPtr<UPhysicsConstraintComponent>> BallLinks; // the first one holds the ball, the others only let it through the body
+	UPROPERTY() TObjectPtr<UPhysicsConstraintComponent> Grips[2];
+	TWeakObjectPtr<AAthlete> WrapTarget;
+	FTouch Touches[2];
+	float GripRest[2] = {0.f, 0.f}; // before a broken grip can close again, seconds
+	float OnArm[2] = {0.f, 0.f};    // spent pressed against an arm of theirs, seconds
+	int32 BallSide = INDEX_NONE;
+	float MeetTime = 0.f; // left with the hands up, seconds
+	float InTouch = 0.f;  // left of being in contact with another athlete, seconds
+
+
+	// Running.
+	bool bRunning = false;
+	UPROPERTY() TArray<TObjectPtr<UPhysicsConstraintComponent>> PassLinks;
+	int32 StanceSide = INDEX_NONE; // the foot on the ground, if any
+	int32 LandSide = 0;            // the foot that lands next
+	float StanceTime = 0.f;
+	float StanceSeconds = 0.2f;
+	float StanceNext = 0.2f;
+	float FlightTime = 0.f;
+	float FlightSeconds = 0.1f;
+	float SwingTime[2] = {0.f, 0.f};
+	FVector2D Drift = FVector2D::ZeroVector;   // acceleration that the place of the planted foot gives by itself, m/s^2
+	double Lifted = 0; // how hard the ground holds the body up, m/s^2
+	FVector2D Placing = FVector2D::ZeroVector; // acceleration to put the next foot down for, m/s^2
+	FVector2D RunLean = FVector2D::ZeroVector;
+	float RideHeight = 1.f; // of the pelvis, m
 };

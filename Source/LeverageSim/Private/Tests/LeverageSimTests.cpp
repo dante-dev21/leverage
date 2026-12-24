@@ -1,6 +1,9 @@
 #include "Misc/AutomationTest.h"
+#include "ArmReach.h"
+#include "Balance.h"
 #include "BallFlight.h"
 #include "BodyMechanics.h"
+#include "BodyPlan.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -48,6 +51,56 @@ bool FBodyMechanicsTest::RunTest(const FString&)
 	TestTrue(TEXT("Lower contact pushes harder"), Low > High * 2);
 	TestTrue(TEXT("A push never beats traction"), BodyMechanics::MaxSustainedPushN(100, 5, 0.5, 0.8) <= 100 * 9.81 * 0.8 + 0.01);
 	TestTrue(TEXT("Drive fades with speed"), BodyMechanics::DriveForceAtSpeedN(900, 8, 9) < BodyMechanics::DriveForceAtSpeedN(900, 2, 9));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBodyPlanTest, "Leverage.Sim.BodyPlan", SimTestFlags)
+bool FBodyPlanTest::RunTest(const FString&)
+{
+	const FSegmentPlan& Arm = BodyPlan::Segments()[BodyPlan::UpperArmR]; // bends from -170 to 50 degrees
+	TestEqual(TEXT("A bend the shoulder has stays as it is"), BodyPlan::NearestBendDeg(Arm, -90), -90.0);
+	TestEqual(TEXT("A little past straight up stays up"), BodyPlan::NearestBendDeg(Arm, 170), -170.0);
+	TestEqual(TEXT("and so does far past it"), BodyPlan::NearestBendDeg(Arm, 140), -170.0);
+	TestEqual(TEXT("Behind the back stays down"), BodyPlan::NearestBendDeg(Arm, 100), 50.0);
+	const FSegmentPlan& Knee = BodyPlan::Segments()[BodyPlan::ShankR]; // from 0 to 140
+	TestEqual(TEXT("A knee does not bend the wrong way"), BodyPlan::NearestBendDeg(Knee, -10), 0.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBalanceTest, "Leverage.Sim.Balance", SimTestFlags)
+bool FBalanceTest::RunTest(const FString&)
+{
+	const FVector2D Capture = Balance::CapturePoint(FVector2D::ZeroVector, FVector2D(1, 0), 1.0);
+	TestNearlyEqual(TEXT("1 m/s at 1 m high comes to rest 32 cm on"), Capture.X, 0.319, 0.001);
+	TestTrue(TEXT("Standing on the capture point stops the body"), Balance::PredictCapture(Capture, Capture, 1.0, 0.5).Equals(Capture, 1e-6));
+	TestTrue(TEXT("Standing short of it makes it run away"), Balance::PredictCapture(Capture, FVector2D::ZeroVector, 1.0, 0.3).X > Capture.X * 2);
+
+	const FVector Hip(0, 0, 0.98);
+	const FVector Ankle(0.2, 0.1, 0.15); // 86 cm away, for a 90 cm leg
+	const Balance::FLegPose Leg = Balance::SolveLeg(Hip, Ankle, FVector::ForwardVector, 0.46, 0.44);
+	const FVector Knee = Hip - Leg.Thigh.GetAxisZ() * 0.46;
+	TestTrue(TEXT("The leg reaches the ankle"), (Knee - Leg.Shank.GetAxisZ() * 0.44).Equals(Ankle, 1e-4));
+	TestTrue(TEXT("The knee points forward"), Knee.X > (Hip.X + Ankle.X) * 0.5);
+	const FQuat Bend = Leg.Thigh.Inverse() * Leg.Shank;
+	TestTrue(TEXT("The knee bends like a hinge, the right way"), FMath::Abs(Bend.GetAxisY().Y - 1) < 1e-4 && Bend.GetTwistAngle(FVector::RightVector) > 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArmReachTest, "Leverage.Sim.ArmReach", SimTestFlags)
+bool FArmReachTest::RunTest(const FString&)
+{
+	const FVector Shoulder(0, 0.2, 1.4);
+	const FVector Out(0, 1, -0.4);
+	const FVector Hand(0.4, 0.1, 1.2);
+	const ArmReach::FArmPose Arm = ArmReach::SolveArm(Shoulder, Hand, Out, 0.29, 0.35);
+	const FVector Elbow = Shoulder - Arm.UpperArm.GetAxisZ() * 0.29;
+	TestTrue(TEXT("The hand gets there"), (Elbow - Arm.Forearm.GetAxisZ() * 0.35).Equals(Hand, 1e-4));
+	TestTrue(TEXT("The elbow points outwards"), Elbow.Y > Shoulder.Y);
+	const FQuat Bend = Arm.UpperArm.Inverse() * Arm.Forearm;
+	TestTrue(TEXT("The elbow bends like a hinge, the right way"), FMath::Abs(Bend.GetAxisY().Y - 1) < 1e-4 && Bend.GetTwistAngle(FVector::RightVector) < 0);
+
+	const ArmReach::FArmPose Far = ArmReach::SolveArm(Shoulder, Shoulder + FVector(3, 0, 0), Out, 0.29, 0.35);
+	TestTrue(TEXT("Out of reach, the arm points at it"), (-Far.UpperArm.GetAxisZ()).X > 0.95 && (-Far.Forearm.GetAxisZ()).X > 0.95);
 	return true;
 }
 

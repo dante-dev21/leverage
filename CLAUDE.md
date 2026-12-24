@@ -30,7 +30,10 @@ With the editor open, Claude can compile, press Play, run tests and take screens
 - It can report success when linking failed. Look for `error LNK` in its output.
 - Close the editor and use `Build.ps1` after adding a file to `LeverageSim`, changing a `Build.cs` or `.uproject`, and before committing.
 - `Test.ps1` tests the last full build, not live changes. For those, run the tests in the editor with `AutomationTestToolset`.
-- Console commands: `lev.Shove <Ns> <degrees>`, `lev.Reset`, `lev.Lab body|football`, and `lev.Muscle`, `lev.AnkleGain`, `lev.HipGain` for live tuning.
+- Console commands: `lev.Lab game|body|football`, `lev.Shove <Ns> <degrees>` and `lev.Reset` (body lab only), `lev.Watch 1` (the computer plays both sides, from the next match: press R), `lev.Help 0..1` (the help the runner gets), and `lev.Muscle`, `lev.PressureGain`, `lev.HeightRate`, `lev.TrunkRate`, `lev.StepSeconds`, `lev.Reaction` for live tuning. They keep their values after Play stops, so put them back, or restart the editor, before running tests in it.
+- These measure and freeze the editor while they run: `lev.Measure` (shoves), `lev.MeasureRun` (running drills), `lev.MeasureWeave` (how long it stays up while changing direction all the time), `lev.MeasureArms` (wrapping and fumbles), `lev.MeasureGame <matches> <seed>` (the computer against itself). They fill the tables in `docs/PHYSICS.md`. `lev.TraceRun` and `lev.TraceArms` record a drill to a file. A file name without a folder goes to `Saved\`.
+- These take pictures without opening a window, for a game started with `-RenderOffscreen`: `lev.Portrait` (the athlete), `lev.FilmGame` (a carry of the computer against itself), `lev.FilmScreen` (the real screen, while pressing keys). Add `quit` at the end to close the program afterwards.
+- Taking a screenshot stalls the game for a moment, which makes the athlete react late. Use `slomo 0.15` while filming.
 
 ## Rules
 
@@ -45,9 +48,11 @@ With the editor open, Claude can compile, press Play, run tests and take screens
 
 ## Where things are
 
-- `Source/LeverageSim/`: pure maths (ball flight, push limits), the body plan of the athlete, and tests
-- `Source/Leverage/`: actors. `Athlete` (jointed body), `Football`, `FootballPlayer` (capsule), and the two labs
-- `Source/*/Private/Tests/`: automation tests. `Leverage.Body.*` and `Leverage.Physics.*` run real Chaos worlds
+- `Source/LeverageSim/`: pure maths (ball flight, push limits, balance), the body plan of the athlete, and tests
+- `Source/LeverageRules/`: the rules of one on one, without any body or actor. Depends on `Core` only
+- `Source/Leverage/`: actors. `Athlete*` (jointed body), `Football`, `OneOnOne*` (game mode, referee, computer player), `FootballPlayer` (old capsule), and the two labs
+- `Source/Leverage/Private/Look/`: the shape of the athlete and the ball, sculpted in code
+- `Source/*/Private/Tests/`: automation tests, and the tools that measure, record and take pictures. All but `Leverage.Sim.*` and `Leverage.Rules.*` run real Chaos worlds
 - `docs/PHYSICS.md`: read before changing forces. It lists the known simplifications
 
 ## When changing things

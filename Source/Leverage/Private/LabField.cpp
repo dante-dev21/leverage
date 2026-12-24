@@ -5,6 +5,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
+#include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -15,12 +16,12 @@
 
 namespace
 {
-	FAutoConsoleCommand LabCommand(TEXT("lev.Lab"), TEXT("lev.Lab body | football"), FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
+	FAutoConsoleCommand LabCommand(TEXT("lev.Lab"), TEXT("lev.Lab game | body | football"), FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
 	{
 		if (const UWorld* World = LabField::RunningGame())
 		{
-			const bool bFootball = Args.Num() > 0 && Args[0] == TEXT("football");
-			LabField::OpenLab(World, bFootball ? TEXT("LabGameMode") : TEXT("BodyLabGameMode"));
+			const FString Name = Args.Num() > 0 ? Args[0] : FString();
+			LabField::OpenLab(World, Name == TEXT("football") ? TEXT("LabGameMode") : Name == TEXT("body") ? TEXT("BodyLabGameMode") : TEXT("OneOnOneGameMode"));
 		}
 	}));
 }
@@ -42,42 +43,68 @@ void LabField::OpenLab(const UObject* Context, const TCHAR* GameModeName)
 	UGameplayStatics::OpenLevel(Context, TEXT("/Engine/Maps/Entry"), true, FString::Printf(TEXT("game=/Script/Leverage.%s"), GameModeName));
 }
 
+static UStaticMeshComponent* PlaceBox(UWorld* World, const FVector& Centre, const FVector& SizeCm, const FLinearColor& Color, bool bSolid)
+{
+	AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(Centre, FRotator::ZeroRotator);
+	UStaticMeshComponent* Mesh = Actor->GetStaticMeshComponent();
+	Mesh->SetMobility(EComponentMobility::Movable);
+	Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Mesh->SetWorldScale3D(SizeCm / 100.0);
+	if (!bSolid)
+	{
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (UMaterialInstanceDynamic* Material = Mesh->CreateDynamicMaterialInstance(0, Paint))
+	{
+		Material->SetVectorParameterValue(TEXT("Color"), Color);
+	}
+	return Mesh;
+}
+
+void LabField::AddBox(UWorld* World, const FVector& Centre, const FVector& SizeCm, const FLinearColor& Color, bool bSolid)
+{
+	PlaceBox(World, Centre, SizeCm, Color, bSolid);
+}
+
 void LabField::Build(UWorld* World, float SunYaw)
 {
-	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-	UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	auto Box = [&](const FVector& Centre, const FVector& SizeCm, const FLinearColor& Color, bool bSolid)
+	constexpr double Yard = 91.44;
+	const FLinearColor Green(0.045f, 0.1f, 0.02f);
+	// Grass, lines and numbers are all painted by one material, which knows the size of a football field.
+	UMaterialInterface* Grass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Look/M_Field.M_Field"));
+	auto Lawn = [&](double Top, double Size, bool bSolid)
 	{
-		AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(Centre, FRotator::ZeroRotator);
-		UStaticMeshComponent* Mesh = Actor->GetStaticMeshComponent();
-		Mesh->SetMobility(EComponentMobility::Movable);
-		Mesh->SetStaticMesh(Cube);
-		Mesh->SetWorldScale3D(SizeCm / 100.0);
-		if (!bSolid)
+		if (UStaticMeshComponent* Ground = PlaceBox(World, FVector(0, 0, Top - 50), FVector(Size, Size, 100), Green, bSolid); Grass)
 		{
-			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		}
-		if (UMaterialInstanceDynamic* Material = Mesh->CreateDynamicMaterialInstance(0, Paint))
-		{
-			Material->SetVectorParameterValue(TEXT("Color"), Color);
+			Ground->SetMaterial(0, Grass);
 		}
 	};
-
-	constexpr double Yard = 91.44;
-	Box(FVector(0, 0, -50), FVector(400 * Yard, 400 * Yard, 100), FLinearColor(0.03f, 0.12f, 0.035f), true);
-	for (int32 Line = -50; Line <= 50; Line += 5)
-	{
-		Box(FVector(Line * Yard, 0, 0), FVector(10, 53.3 * Yard, 4), FLinearColor(0.85f, 0.85f, 0.85f), false);
-	}
+	Lawn(0, 400 * Yard, true);
+	// Open country around it, so that the field does not end in the sky.
+	Lawn(-10, 6000 * Yard, false);
 
 	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>();
 	Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
 	Sun->SetActorRotation(FRotator(-48, SunYaw, 0)); // spawning with a rotation would add to the light's default tilt
-	Sun->GetLightComponent()->SetIntensity(8.f);
+	Sun->GetLightComponent()->SetIntensity(9.f);
+	Sun->GetLightComponent()->SetLightColor(FLinearColor(1.f, 0.95f, 0.87f));
 	Cast<UDirectionalLightComponent>(Sun->GetLightComponent())->SetAtmosphereSunLight(true);
 	World->SpawnActor<ASkyAtmosphere>();
 	ASkyLight* Sky = World->SpawnActor<ASkyLight>();
 	Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
 	Sky->GetLightComponent()->bRealTimeCapture = true;
+	Sky->GetLightComponent()->SetIntensity(2.2f);
+	Sky->GetLightComponent()->LowerHemisphereColor = FLinearColor(0.16f, 0.24f, 0.09f); // light thrown up by the grass
 	Sky->GetLightComponent()->MarkRenderStateDirty();
+
+	// A fixed exposure for a sunny day, so that the picture does not brighten and darken as the camera turns.
+	APostProcessVolume* Lens = World->SpawnActor<APostProcessVolume>();
+	Lens->bUnbound = true;
+	Lens->Settings.bOverride_AutoExposureMethod = true;
+	Lens->Settings.AutoExposureMethod = AEM_Manual;
+	Lens->Settings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+	Lens->Settings.AutoExposureApplyPhysicalCameraExposure = false;
+	Lens->Settings.bOverride_AutoExposureBias = true;
+	Lens->Settings.AutoExposureBias = -0.45f;
 }
