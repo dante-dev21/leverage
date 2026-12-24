@@ -5,9 +5,11 @@
 namespace
 {
 	// Low and close, because the grass that rushes past near the lens is most of what makes a runner look fast.
-	constexpr double DistanceCm = 420;
-	constexpr double PitchDeg = -11;
-	constexpr double FocusHeightCm = 165; // about at the head, and the lens above it, so that an opponent straight ahead shows over it
+	constexpr double DistanceCm = 440;
+	constexpr double PitchDeg = -15;
+	constexpr double FocusHeightCm = 175;
+	// To the left of him, or his helmet hides whoever comes straight at him. He mostly carries the ball on the right, so this side also shows his free arm.
+	constexpr double AsideCm = 70;
 	constexpr double TurnRateDeg = 120;    // a second
 	constexpr double DownTurnRateDeg = 270; // once its own player is off his feet: until he is up again, nobody steers by the view
 	constexpr double SwingDeg = 60;        // the view is swinging round while it has this far to go
@@ -139,7 +141,7 @@ void AChaseCamera::Tick(float DeltaSeconds)
 	Shake *= FMath::Exp(-DeltaSeconds / ShakeSeconds);
 	const float Swing = UE_TWO_PI * ShakeHz * ShakeTime;
 	const FRotator Shaken(ShakeDeg * Shake * FMath::Sin(Swing), 0.6f * ShakeDeg * Shake * FMath::Sin(0.8f * Swing), 0);
-	SetActorLocationAndRotation(At - View.Vector() * DistanceCm, View + Shaken);
+	SetActorLocationAndRotation(At - View.Vector() * DistanceCm - FRotationMatrix(View).GetUnitAxis(EAxis::Y) * AsideCm, View + Shaken);
 	const double Speed = Mine->CentreOfMassVelocity().Size2D();
 	const float Fov = FMath::Lerp(StillFov, WideFov, static_cast<float>(FMath::SmoothStep(WideFromCm, WideToCm, Speed)));
 	GetCameraComponent()->SetFieldOfView(FMath::FInterpTo(GetCameraComponent()->FieldOfView, Fov, DeltaSeconds, 2.f));
