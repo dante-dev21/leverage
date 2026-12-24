@@ -80,7 +80,7 @@ How much a hand can hold depends on what it holds. The most is half of the grip 
 | Foot | 0.65 | A smooth shoe |
 | Arm | 0.69 | A hand closes around it, but it is bare, round and never still |
 
-Hands that meet on the far side of him, no more than 35 cm apart, clasp and hold a quarter more. All of these are estimates, set so that the computer against itself still scores in about two of five carries. No measurement of real tackles is behind them. `HoldShare` in `AthleteGrip.cpp` has them all.
+Hands that meet on the far side of him, no more than 35 cm apart, clasp and hold a quarter more. All of these are estimates, set so that the computer against itself still scores in more than a third of its carries. No measurement of real tackles is behind them. `HoldShare` in `AthleteGrip.cpp` has them all.
 
 `lev.MeasureGrips` follows every hand while the computer plays itself. In four matches 41 of 56 holds slipped before they ended, and half of them lasted longer than 0.2 to 2.4 s, depending on the match. Before hands could slip that was 0.02 to 0.3 s. Only 3 of the 56 slid on to another part. Mostly the two go down, or the hand comes off, before it gets that far.
 
@@ -105,15 +105,15 @@ What comes of it, with a standing carrier, at 30, 60 and 120 fps. Measure again 
 |---|---|---|
 | 60 Ns | 1 | 0 |
 | 120 Ns | 11 | 0 |
-| 180 Ns | 38 | 0 |
-| 250 Ns | 48 | 2 |
+| 180 Ns | 39 | 0 |
+| 250 Ns | 48 | 3 |
 | 350 Ns | 48 | 3 |
 
 | Tackler thrown at him from 1.3 m | Got hold, of 36 | Carrier went down, of 36 | Lost the ball, of 36 |
 |---|---|---|---|
-| 1 m/s | 36 | 1 | 0 |
-| 2 m/s | 36 | 33 | 1 |
-| 3 m/s | 36 | 36 | 1 |
+| 1 m/s | 36 | 4 | 0 |
+| 2 m/s | 36 | 32 | 2 |
+| 3 m/s | 36 | 36 | 0 |
 | 4 m/s | 36 | 36 | 5 |
 
 ### What the numbers are based on
@@ -169,7 +169,7 @@ A low player leans further and pushes lower, so they win against an equal oppone
 | The athlete thinks once per frame | Below 30 fps it reacts late and falls more easily | Control inside the physics step |
 | The athlete assumes level ground and that its lowest foot is touching it | Lifted off its feet it still tries to push and step | A contact check under each foot |
 | Strengths are for a 100 kg athlete | Changing `MassKg` alone gives a body that is too strong or too weak | Strength that scales with size |
-| A closed hand is a spring to a spot on the skin, and what it can hold is a table of estimates | It slips and drags, but cannot hook its fingers, regrip or lose one finger at a time | Fingers and friction |
+| A closed hand is a spring to a spot on the skin, and what it can hold is a table of estimates | It slips and drags, but cannot hook its fingers, regrip or lose one finger at a time. Pulled straight off a hip, it can slide on to the thigh instead of letting go | Fingers and friction |
 | Pads and flesh give as one spring for each pair of parts that touch | Hands and forearms are hard, and every other part is equally soft, a helmet as well as a belly | A stiffness for each part |
 | The ball jumps into the arm when it is taken, and passes through the carrier's own body until it is tucked | No bobbled handoffs | Physical hands |
 | Each foot is one flat box | No heel lift or push off the toes | A toe joint |
@@ -185,7 +185,7 @@ A low player leans further and pushes lower, so they win against an equal oppone
 
 `Leverage.Run.*` lets it run, cut and stop at 30, 60 and 120 fps, upright and low and facing several ways, and asks for it to stay up in at least three of four (half at 30 fps, where it falls more), checks that the help stays within its limits, and that there is none while two athletes touch.
 
-`Leverage.Arms.*` puts two of them face to face, turned and away from the origin, mostly at 30, 60 and 120 fps. The ball stays tucked through light shoves, is ripped loose at its grip force, later when a hand covers it, and is an ordinary ball from then on. Both hands take hold of someone a step away, lower for a low tackler, and never of someone out of reach or behind. A hand holds only where it still is, and only the one it says it holds. A falling tackler pulls the other down with him, one who falls without a hold still gets one, a hold breaks at its limit and needs a moment before the next try, letting go frees both, and joints stay human in a hard tackle. A hand pulled along a leg slides on to the next part and goes on resisting, one pulled straight off lets go, one pulled a little less than it can hold does not creep, a tackler around the legs stays on longer than a hand on the chest, and a hit takes tens of milliseconds.
+`Leverage.Arms.*` puts two of them face to face, turned and away from the origin, mostly at 30, 60 and 120 fps. The ball stays tucked through light shoves, is ripped loose at its grip force, later when a hand covers it, and is an ordinary ball from then on. Both hands take hold of someone a step away, lower for a low tackler, and never of someone out of reach or behind. A hand holds only where it still is, and only the one it says it holds. A falling tackler pulls the other down with him, one who falls without a hold still gets one, a hold breaks at its limit and needs a moment before the next try, letting go frees both, and joints stay human in a hard tackle. A hand pulled along a leg slides on to the next part and goes on resisting, one pulled straight off lets go, one pulled a little less than it can hold does not creep, a tackler around the legs stays on longer than a hand on the chest, and a hit takes tens of milliseconds. **Two of these fail for now.** `PulledStraightOffLetsGo`: at 30 and 60 fps a hand pulled straight off the hip slides on to the thigh instead of letting go. `PulledHandSlidesAndResists`: at 120 fps the hand starts on the thigh, slides 27 cm and resists, but comes off before it reaches the shin.
 
 `Leverage.Physics.*` checks outcomes: a low player drives back an equal opponent, a heavier tackler takes away more speed, a wrapped runner loses ground, more so when he is held low, running alone never causes a fumble but ripping the ball out does, a throw carries a realistic distance, and a spiral holds its line while an unspun ball tumbles.
 
