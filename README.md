@@ -1,6 +1,6 @@
 # Leverage
 
-An original American football game where physics decides the outcome of every play. "Leverage" is a working title.
+An original American football game where physics decides the outcome of every play. "Leverage" is a working title. It is a hobby project and not for sale.
 
 Built with Unreal Engine 5.9 and C++.
 

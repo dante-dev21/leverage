@@ -124,6 +124,7 @@ namespace
 	constexpr double TrackM = 0.06;         // of each foot from the middle
 	constexpr double ClosestM = -0.03;      // how far a foot may land across the line of its hip
 	constexpr double CutClosestM = -0.2;    // when turning or braking. The inside foot has to cross under the body to push the right way
+	constexpr double AbleCutClosestM = -0.35; // and when he is able to take the long steps for it
 	constexpr double LandAhead = 0.5;       // of the way the body passes over a foot, how much is still to come when it lands
 	constexpr double LandAheadFast = 0.4;   // at speed. A foot far ahead brakes, and the hip cannot carry the body on it
 	constexpr double LandAheadFromMps = 4;
@@ -761,7 +762,7 @@ FVector AAthlete::SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acce
 	Land -= Forward * 0.05; // the middle of the foot is ahead of the ankle
 	// Legs do not cross, except in a cut.
 	const double Out = (Land | Right) * Outward[Side];
-	Land += Right * (Outward[Side] * FMath::Max(0.0, FMath::Lerp(ClosestM, CutClosestM, Cutting) - Out));
+	Land += Right * (Outward[Side] * FMath::Max(0.0, FMath::Lerp(ClosestM, FMath::Lerp(CutClosestM, AbleCutClosestM, Able), Cutting) - Out));
 	// Where the hip will be when the foot lands, falling freely for the last part.
 	const double Falling = FMath::Min(ToLand, FlightSeconds);
 	double HipThen = StanceSide == INDEX_NONE ? Hip.Z + Body.Velocity.Z * Falling - 0.5 * SimUnits::GravityMps2 * Falling * Falling : Body.Ground + RideHeight - 0.04;
@@ -892,7 +893,8 @@ FVector AAthlete::SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acce
 
 	// Sideways the leg simply goes to where it will land, a little wide of the other one on the way.
 	const FQuat Wide(FVector::ForwardVector, FMath::DegreesToRadians(-PassWideDeg * Outward[Side] * FMath::Sin(PI * S)));
-	const FQuat AsideNow = Wide * FQuat::Slerp(FQuat::Identity, Aside, FMath::SmoothStep(0.0, 0.8, S));
+	// In a cut it has so far to go that it is still on its way when it lands.
+	const FQuat AsideNow = Wide * FQuat::Slerp(FQuat::Identity, Aside, FMath::SmoothStep(0.0, FMath::Lerp(0.8, 1.0, Cutting * Able), S));
 	const FVector Across = PelvisNow.GetAxisY();
 	TurnJoint(Thighs[Side], Across * HipNm);
 	TurnJoint(Shanks[Side], Parts[Thighs[Side]]->GetRightVector() * FMath::Clamp(KneeNm, -StrengthNm(Shanks[Side], false), StrengthNm(Shanks[Side], true)));

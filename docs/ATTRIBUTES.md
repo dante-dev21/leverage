@@ -18,6 +18,28 @@ A proposal, not built. It needs a talk first: see the questions at the end.
 
 **On the screen:** a bar from the smallest to the largest real player, with the number and its unit. Below it what comes of it, found by letting this body do it: seconds for 10 yards, height of a jump, the shove he can take.
 
+## Kinds of players and running styles
+
+An idea of 24 December, not built. A position is a **body** and a **style**, both ready to pick. Two players with the same body can still run differently.
+
+- **The body** is the table above: height, mass, strength, how soon a muscle pulls.
+- **The style** is how he uses it: which foot he is willing to cut on, how low his hips go, long or short steps, how much speed he gives up for a sharper turn. It only changes what the muscles aim for. It never adds force, so a style that the body cannot carry ends in a slip or a fall.
+
+**The first style to build: cutting on the inside foot.** To go right, most players wait until the left foot is down and push off it. Some can also turn on the right foot, crossing it under the body. He then does not have to wait for the other foot, so the key is answered up to one step sooner. It keeps more speed, but turns less sharply than a hard plant on the outside foot. What allows it is the lean, the strength at hip and ankle, and grip, so it can come from the body and need not be a special rule.
+
+| Kind | What should feel different |
+|---|---|
+| Running back | Low, short steps, cuts on either foot, hard to tip over |
+| Receiver | Longest stride and highest speed, sharp stops, light in a hit |
+| Cornerback | Runs backwards and turns his hips quickest, light |
+| Safety | Nearly as quick, heavier, arrives with speed |
+| Linebacker | Between a safety and a lineman, best at holding on |
+| Defensive lineman | Heavy, quick first two steps, strong hands |
+| Offensive lineman | Heaviest, slow to turn, very hard to move |
+| Quarterback | Average runner. What sets him apart waits for passes |
+
+Styles describe a way to run. They are never named after or copied from a real player ([rule 8](../CLAUDE.md)).
+
 ## How a body scales
 
 - **Strength** goes with how thick a muscle is: mass to the power of ⅔, times height, because longer bones are longer levers. That is an estimate to start from. Leg strength then sets one man apart from another.
@@ -63,7 +85,7 @@ One round each at 60 frames a second, with a switch that is not in the game. Equ
 ## Questions only you can answer
 
 1. **Weight first, or jumping first?** I would take weight: it changes every hit, a jump only some plays.
-2. **Do you build a player freely,** or pick from bodies such as lineman, linebacker and receiver?
+2. **Do you build a player freely as well,** or only pick a kind? (24 December: kinds by position are wanted.)
 3. **What is the first jump for:** the dive, the hurdle, or waiting for passes?
 
 ## For whoever builds it: numbers tied to 100 kg or 1.88 m

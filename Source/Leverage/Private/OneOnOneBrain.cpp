@@ -5,7 +5,7 @@ namespace
 {
 	constexpr double ReachAheadSeconds = 0.35; // the arms start for the tackle this long before contact
 	constexpr double ArmsLengthM = 1.2;        // from body to body, where a stiff arm meets him
-	constexpr double BodiesM = 0.5;            // between the middles of two bodies that touch
+	constexpr double CutSeconds = 0.7;         // in which a tackler expects a runner to have made two thirds of the turn back up the field. An estimate
 	constexpr float StiffArmOften = 0.6f;
 	constexpr double BoundsAheadSeconds = 0.4;
 	constexpr double BoundsM = 1.3;            // from the sideline, where a runner turns back in
@@ -51,14 +51,17 @@ FPlayerIntent FOneOnOneBrain::Defend(FSight Now, double Seconds)
 	const FVector2D To = Now.Them - Now.Me;
 	const double Distance = To.Size();
 	const double Closing = FMath::Max(0.0, FVector2D::DotProduct(Now.MyVelocity - Now.TheirVelocity, To.GetSafeNormal()));
-	// Aim at where he will be when the bodies meet. Counting the whole distance made the tackler run past in front of him.
-	const FVector2D Meet = Now.Them + Now.TheirVelocity * FMath::Clamp(FMath::Max(0.0, Distance - BodiesM) / FMath::Max(4.0, Closing), 0.0, 1.0);
+	// Aim at where he will be when they meet. He keeps his speed, but whichever way he cuts now, he wants to go up the field. A tackler who
+	// expects him to go on sideways runs past in front of him, and one who leads him less comes too late for a runner he has to catch from the side.
+	const double Time = FMath::Clamp(Distance / FMath::Max(4.0, Closing), 0.0, 1.0);
+	const double Cutting = CutSeconds * (1 - FMath::Exp(-Time / CutSeconds)); // how much of that he still goes the way he goes now
+	const FVector2D Meet = Now.Them + Now.TheirVelocity * Cutting + FVector2D(Now.TheirVelocity.Size() * (Time - Cutting), 0);
 
 	FPlayerIntent Intent;
 	if (Now.bHolding)
 	{
-		// Drive through him, as low as possible, and rather back than on.
-		Intent.Move = Flat(To.GetSafeNormal() + FVector2D(-0.5, 0));
+		// Drive through him while he is in front, as low as possible. Holding on from behind, dig in: running along with him only helps him.
+		Intent.Move = To.X < 0 ? Flat(To.GetSafeNormal() + FVector2D(-0.5, 0)) : FVector(-1, 0, 0);
 		Intent.PadLevel = 1;
 		Intent.bWrap = true;
 		return Intent;

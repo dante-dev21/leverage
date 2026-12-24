@@ -579,9 +579,22 @@ bool FReplayOfTackleTest::RunTest(const FString&)
 	int32 Replays = 0;
 	int32 Harder = 0;
 	bool bWasPlaying = false;
+	int32 Match = 1;
 	FVector Shown = FVector::ZeroVector;
-	for (int32 Frame = 0; Frame < 60 * 150 && Referee->GetPhase() != EPhase::Final && Harder < 3; ++Frame)
+	for (int32 Frame = 0; Frame < 60 * 300 && Harder < 3; ++Frame)
 	{
+		if (Referee->GetPhase() == EPhase::Final)
+		{
+			if (Harder > 0 || Match == 2)
+			{
+				break;
+			}
+			// In one match it can happen that no shove after the whistle was harder than the tackle. Then there is nothing to tell apart yet.
+			Referee->StartMatch(++Match);
+			Carrier = nullptr;
+			Whistle = 0;
+			bWasPlaying = false;
+		}
 		const int32 Side = Referee->GetCarrierSide();
 		if (Referee->GetPlayer(Side) != Carrier)
 		{
