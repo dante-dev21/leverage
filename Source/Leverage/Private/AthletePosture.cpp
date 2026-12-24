@@ -154,8 +154,8 @@ void AAthlete::PoseTrunk()
 	// Damping makes the trunk lag behind the legs, so aim that much ahead of time.
 	const double Rate = FMath::Abs(LeftAhead) < WidestStride ? -LeftAheadRate * TwistShare * (ShoulderTurn + HipTurn) : 0;
 	const double Turn = TrunkTurn[2] - TrunkTurn[0] + Rate * TrunkDamping;
-	// A tackler has braced himself for the hit. The one who is hit bends around the shoulder before his back answers.
-	const bool bHit = InTouch > 0.f && !WrapTarget.IsValid();
+	// A tackler has braced himself for the hit, and so has a carrier with his arm out. Anyone else who is touched, hard or not, bends before his back answers.
+	const bool bHit = InTouch > 0.f && !WrapTarget.IsValid() && !bArmOut;
 	const double Firmness = bHit ? FMath::Lerp(HitFirmness, 1.0, FMath::Clamp((TouchTime - HitSeconds) / FirmUpSeconds, 0.0, 1.0)) : 1;
 	AimJoint(Abdomen, TurnedBy(Turn * AbdomenShare), Firmness, TrunkDamping);
 	AimJoint(Chest, TurnedBy(Turn * (1 - AbdomenShare)), Firmness, TrunkDamping);

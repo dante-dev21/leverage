@@ -57,8 +57,8 @@ FPlayerIntent FOneOnOneBrain::Defend(FSight Now, double Seconds)
 	FPlayerIntent Intent;
 	if (Now.bHolding)
 	{
-		// Drive through him, as low as possible, and rather back than on.
-		Intent.Move = Flat(To.GetSafeNormal() + FVector2D(-0.5, 0));
+		// Drive through him while he is in front, as low as possible. Holding on from behind, dig in: running along with him only helps him.
+		Intent.Move = To.X < 0 ? Flat(To.GetSafeNormal() + FVector2D(-0.5, 0)) : FVector(-1, 0, 0);
 		Intent.PadLevel = 1;
 		Intent.bWrap = true;
 		return Intent;
