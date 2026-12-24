@@ -20,7 +20,7 @@ class UPrimitiveComponent;
  * Standing, stepping and falling, nothing holds the body up except its own legs pushing on the ground. When its weight is about
  * to leave its feet, it swings a leg to where it can catch itself. On the run it still needs a limited push and turn on its trunk
  * that do not come from its legs: see "The help" in docs/PHYSICS.md. There is none of it while two athletes touch.
- * The code is in nine files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthletePosture.cpp (head, trunk, arm swing), AthleteArms.cpp, AthleteGrip.cpp, AthleteStiffArm.cpp, AthleteRise.cpp (falling and getting up) and AthleteLook.cpp.
+ * The code is in ten files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthletePosture.cpp (head, trunk, arm swing), AthleteArms.cpp, AthleteGrip.cpp, AthleteStiffArm.cpp, AthleteBlock.cpp, AthleteRise.cpp (falling and getting up) and AthleteLook.cpp.
  */
 UCLASS()
 class LEVERAGE_API AAthlete : public APawn
@@ -62,6 +62,9 @@ public:
 	/** Hands that have closed on another athlete. Only a hand or forearm that touched them can hold on. */
 	int32 HandsHolding() const;
 	bool IsWrapping() const { return HandsHolding() > 0; }
+	bool IsBlocking() const { return bBlocking; }
+	bool IsInTouch() const { return InTouch > 0.f; }
+	FVector2D BlockLoad() const { return Loaded; }
 	AAthlete* GetHeld() const { return IsWrapping() ? WrapTarget.Get() : nullptr; }
 	/** The part of the other athlete that a hand holds, or INDEX_NONE for an empty hand. */
 	int32 HeldPart(int32 Side) const { return Grips[Side] ? HeldParts[Side] : INDEX_NONE; }
@@ -142,8 +145,8 @@ private:
 	::Balance::FLegPose SolveLeg(const FVector& Hip, const FVector& Ankle) const;
 	/** Poses a leg in the air so its ankle reaches a place. */
 	void AimLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hip, const FVector& Ankle, const FQuat& FootRotation);
-	/** Pushes on the ground with a planted leg so that it answers with a force at a point. Hold pose, 0 to 1, is how firmly it also keeps its shape. */
-	void PushLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hip, const FVector& Ankle, const FVector& PressureM, const FVector& ForceN, double HoldPose, float DeltaSeconds, const FQuat& FootRotation);
+	/** Pushes on the ground with a planted leg so that it answers with a force at a point, and with a turn if one is asked for. Hold pose, 0 to 1, is how firmly it also keeps its shape. */
+	void PushLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hip, const FVector& Ankle, const FVector& PressureM, const FVector& ForceN, double HoldPose, float DeltaSeconds, const FQuat& FootRotation, const FVector& TurnNm = FVector::ZeroVector);
 
 	FSense Sense() const;
 	/** Height of the turf under the body, which may be in the air. */
@@ -258,6 +261,21 @@ private:
 	/** Turns a joint and holds it near a pose at the same time, both together within its strength. */
 	void Work(int32 Index, const FVector& TorqueNm, const FQuat& Relative, double Firmness, double Damping);
 
+	// Blocking, in AthleteBlock.cpp.
+	bool WantsToBlock(const FSense& Body) const;
+	void StartBlock(const FSense& Body);
+	void Block(const FSense& Body, float DeltaSeconds);
+	/** How far a push on the body shifts its balance, m. Felt from what the legs did and what came of it. */
+	FVector2D FeelLoad(const FSense& Body, float DeltaSeconds);
+	/** The speed he plans his steps for, m/s. */
+	FVector2D BlockSpeed(const AAthlete* Other, float DeltaSeconds);
+	FVector2D ChooseBlockStep(const FSense& Body, const FVector2D& Speed, int32 Swing, double SecondsLeft, double& Miss) const;
+	void StartBlockStep(const FSense& Body, const FVector2D& Speed);
+	void PoseBlock(const FSense& Body, const FVector2D& Speed, float DeltaSeconds);
+	void BlockArm(int32 Side, float DeltaSeconds);
+	/** Presses with a hand: the shoulder and elbow hold against what it pushes, no harder than they can. Hold pose is how firmly the arm also keeps its shape. */
+	void PushArm(int32 Side, const FVector& Hand, const FVector& ElbowSide, const FVector& ForceN, double HoldPose, float DeltaSeconds);
+
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPrimitiveComponent>> Parts;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPhysicsConstraintComponent>> Joints;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UAthleteSkin> Skin;
@@ -358,4 +376,16 @@ private:
 	double RiseSpine = 0;    // how far the back is rounded, rad
 	FVector2D HandSpot[2] = {FVector2D::ZeroVector, FVector2D::ZeroVector};
 	bool bHandDown[2] = {false, false};
+
+	// Blocking.
+	bool bBlocking = false;
+	int32 LastSwing = 0;
+	FVector2D Pace = FVector2D::ZeroVector; // see BlockSpeed
+	FVector2D Loaded = FVector2D::ZeroVector; // see FeelLoad
+	FVector2D WasMoving = FVector2D::ZeroVector;
+	FVector2D WasAt = FVector2D::ZeroVector;
+	FVector2D Pressing = FVector2D::ZeroVector; // where on the ground, m
+	double PressingN = 0;
+	/** How hard both hands together push: what his stance can carry just now, N. */
+	double HandsN = 0;
 };
