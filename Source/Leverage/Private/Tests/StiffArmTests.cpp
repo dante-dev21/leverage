@@ -68,7 +68,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStiffArmGainsTest, "Leverage.Arms.StiffArmGain
 bool FStiffArmGainsTest::RunTest(const FString&)
 {
 	// On the run, from the side of the free arm. Someone who comes straight at him is too fast for an arm.
-	constexpr int32 Tries = 32;
+	constexpr int32 Tries = 64; // with 32, chance alone moves the gain by more than a metre
 	double Metres[2] = {0, 0};
 	int32 Down[2] = {0, 0};
 	for (const bool bStiffArm : {false, true})

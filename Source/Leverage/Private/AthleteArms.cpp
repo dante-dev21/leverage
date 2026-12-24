@@ -39,6 +39,9 @@ namespace
 	constexpr double WideM = 0.36;          // how far out a hand swings to get around someone
 	constexpr double NoticeSeconds = 0.3;   // how far ahead the arms get ready for someone coming closer
 	constexpr double MeetReach = 1.0;      // m
+	constexpr double BeginAhead = 0.6;      // cosine from straight ahead, within which he begins to reach for someone
+	constexpr double StillBeside = -0.2;    // and within which he goes on, once he has begun
+	constexpr double TackleTurnDeg = 40;    // of the shoulders against the hips, as far as the back can turn
 	constexpr double MeetSpeed = 60;       // cm/s
 	constexpr float MeetSeconds = 0.5f;    // how long the hands stay up
 	constexpr double CoverAt = 0.5;        // pad level from which a carrier puts both hands on the ball
@@ -172,7 +175,7 @@ AAthlete* AAthlete::FindInFront(double ReachM) const
 		const FVector Way = To.GetSafeNormal();
 		const double Closing = FMath::Max(0.0, FVector::DotProduct(Moving - It->CentreOfMassVelocity(), Way));
 		const double Distance = To.Size() - Closing * NoticeSeconds;
-		if (Distance < Best && (!bUp || FVector::DotProduct(Way, Heading) > 0.6))
+		if (Distance < Best && (!bUp || FVector::DotProduct(Way, Heading) > (*It == WrapTarget ? StillBeside : BeginAhead)))
 		{
 			Best = Distance;
 			Nearest = *It;
@@ -209,6 +212,14 @@ void AAthlete::AimArm(int32 Side, const FVector& Hand, const FVector& ElbowSide,
 	// Turn the palm the way the elbow bends, so the hand closes around what the arm goes around.
 	AimJoint(Forearms[Side], Arm.UpperArm.Inverse() * Arm.Forearm * FQuat(FVector::UpVector, FMath::DegreesToRadians(Lower.TurnDeg * Outward[Side])), Strength, Damping);
 	AimJoint(Hands[Side], 0, HandBendDeg * -Outward[Side], Strength);
+}
+
+double AAthlete::TurnToTackle() const
+{
+	// Two who run past each other are side by side within a tenth of a second. Arms alone cannot reach there, so the shoulders turn with him.
+	const FVector To = WrapTarget->Parts[Abdomen]->GetComponentLocation() - Parts[Pelvis]->GetComponentLocation();
+	const double Most = FMath::DegreesToRadians(TackleTurnDeg);
+	return FMath::Clamp(FMath::FindDeltaAngleRadians(Heading.HeadingAngle(), To.HeadingAngle()), -Most, Most);
 }
 
 void AAthlete::ReachAround(int32 Side)
@@ -292,7 +303,7 @@ void AAthlete::PoseArms(float DeltaSeconds)
 	const bool bStiff = Ball && bUp && Intent.bStiffArm && !Grips[1 - BallSide];
 	const AAthlete* Fending = bStiff ? FindToFend(1 - BallSide) : nullptr;
 	bArmOut &= Fending != nullptr;
-	ArmTurn = 0;
+	ArmTurn = WrapTarget.IsValid() && bUp && bRunning ? TurnToTackle() : 0;
 	const bool bCover = Ball && !bLimp && !bRising && Intent.PadLevel >= CoverAt && !Grips[1 - BallSide] && !bStiff;
 	if (Ball)
 	{

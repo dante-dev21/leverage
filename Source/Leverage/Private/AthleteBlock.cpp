@@ -132,7 +132,7 @@ void AAthlete::StartBlock(const FSense& Body)
 	bBlocking = true;
 	GatherSide = INDEX_NONE;
 	Loaded = FVector2D::ZeroVector;
-	Pace = Clamped(FVector2D(Body.Velocity), 1.5);
+	Pace = Clamped(FVector2D(Body.Velocity), bDriving ? DriveOnMps : 1.5);
 	WasMoving = FVector2D(Body.Velocity);
 	WasAt = FVector2D(Body.Mass);
 	Pressing = FVector2D(Body.Mass);
@@ -173,7 +173,7 @@ FVector2D AAthlete::BlockSpeed(const AAthlete* Other, float DeltaSeconds)
 	const double Ahead = Wish | Forward;
 	if (bDriving)
 	{
-		// He goes where he wants to, whoever is in the way, and always wants a little more speed than he has.
+		// He goes where he wants to, whoever is in the way, and up to a jog wants a little more speed than he has.
 		const double Has = FMath::Max(0.0, (CentreOfMassVelocity() | Heading) * SimUnits::MPerCm);
 		Pace += Clamped(Forward * (Ahead * FMath::Min(Has + DriveOnPushMps, DriveOnMps)) + Right * ((Wish | Right) * SideMps) - Pace, PaceRate * DeltaSeconds);
 		return Pace;

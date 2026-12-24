@@ -289,6 +289,7 @@ void AAthlete::Tick(float DeltaSeconds)
 	{
 		InTouch = Held->InTouch = InTouchSeconds;
 	}
+	TouchTime = InTouch > 0.f ? TouchTime + Simulated : 0.f;
 	Think(Simulated);
 	PoseArms(Simulated);
 }

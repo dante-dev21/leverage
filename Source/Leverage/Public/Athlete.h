@@ -84,6 +84,8 @@ public:
 	/** Any push on the body that did not come through its joints or from touching something, averaged over the last frame. Zero means every step is real. */
 	FVector HelpForceN() const { return HelpN; }
 	FVector HelpTorqueNm() const { return HelpNm; }
+	/** What the leg on the ground works to push the body with on the run. Zero in the air and once he falls. */
+	FVector LegPushN() const { return LegN; }
 
 	/** What the body weighs. Profile.MassKg follows this. */
 	UPROPERTY(EditAnywhere) float MassKg = 100.f;
@@ -199,6 +201,8 @@ private:
 	/** Aims an arm so that its hand goes to a place, in metres. */
 	void AimArm(int32 Side, const FVector& Hand, const FVector& ElbowSide, double HandBendDeg, double Strength, double Damping);
 	void ReachAround(int32 Side);
+	/** How far to turn the shoulders to face the one he wants to wrap, rad. */
+	double TurnToTackle() const;
 	void PullIn(int32 Side);
 	void MeetContact(int32 Side, const AAthlete& Other);
 	/** The nearest other athlete that the free arm could keep away. */
@@ -215,6 +219,8 @@ private:
 
 	// Running, in AthleteRun.cpp.
 	bool WantsToRun(const FSense& Body) const;
+	/** Has met the one he means to wrap, and goes on pushing with his legs. */
+	bool IsDrivingThrough() const;
 	void StartRun(const FSense& Body);
 	void StopRun(const FSense& Body);
 	void Run(const FSense& Body, float DeltaSeconds);
@@ -302,6 +308,7 @@ private:
 	bool bAlert = false; // busy keeping its balance
 	FVector HelpN = FVector::ZeroVector;
 	FVector HelpNm = FVector::ZeroVector;
+	FVector LegN = FVector::ZeroVector;
 
 	FVector Heading = FVector::ForwardVector;
 	int32 Steps = 0;
@@ -343,6 +350,7 @@ private:
 	float MeetTime = 0.f; // left with the hands up, seconds
 	bool bArmOut = false; // the stiff arm has been thrust out
 	float InTouch = 0.f;  // left of being in contact with another athlete, seconds
+	float TouchTime = 0.f; // since that began, seconds
 
 
 	// Running.
@@ -373,7 +381,7 @@ private:
 	double Vigour = 1;        // of the arms and shoulders. Less when he jogs or is thrown off balance
 	double TwistShare = 1;    // of the usual twist
 	double ShoulderLead = 0;  // of the shoulders ahead of the hips into a turn, rad
-	double ArmTurn = 0;       // of the shoulders, to bring a stiff arm further ahead, rad
+	double ArmTurn = 0;       // of the shoulders, to bring a stiff arm further ahead, or both arms round to someone he runs past, rad
 	double TrunkTurn[3] = {0, 0, 0}; // how far pelvis, abdomen and chest should be turned from where he faces, rad
 	float Readiness = 0.f;    // 0 to 1, of someone who waits for an opponent
 	float WaitTime = 0.f;

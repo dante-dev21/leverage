@@ -261,6 +261,7 @@ void AMatchHud::DrawKeys()
 	const AAthlete* Me = Referee->GetPlayer(You);
 	const FPlayerIntent Told = Me ? Me->Intent : FPlayerIntent();
 	const bool bHeld[] = {false, Told.PadLevel > 0.5f, Told.bStiffArm || Told.bWrap};
+	static_assert(UE_ARRAY_COUNT(WithBall) == UE_ARRAY_COUNT(bHeld) && UE_ARRAY_COUNT(OnDefense) == UE_ARRAY_COUNT(bHeld));
 	for (int32 Index = 0; Index < Moves.Num(); ++Index)
 	{
 		X += DrawKey(Moves[Index], X, Y, Size, Strength, bHeld[Index]) + Apart;
