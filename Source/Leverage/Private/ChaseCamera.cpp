@@ -8,7 +8,7 @@ namespace
 	constexpr double PitchDeg = -18;
 	constexpr double FocusHeightCm = 170; // above the head, so that an opponent straight ahead shows over it
 	constexpr double TurnRateDeg = 120;    // a second
-	constexpr double DownTurnRateDeg = 270; // once its own player is off his feet: nobody steers by the view any more
+	constexpr double DownTurnRateDeg = 270; // once its own player is off his feet: until he is up again, nobody steers by the view
 	constexpr double SwingDeg = 60;        // the view is swinging round while it has this far to go
 	constexpr double StickEdge = 0.25;     // a stick this far over means that way
 	constexpr double StickBack = 0.05;     // and goes on meaning it until it is back here
@@ -68,8 +68,9 @@ FVector AChaseCamera::Steer(const FVector& Stick)
 	const FVector Plain = FRotator(0, Yaw, 0).RotateVector(Stick);
 	const bool bBack = Way.X < -StickEdge;
 	const bool bSide = FMath::Abs(Way.Y) > StickEdge;
-	// Whoever holds forward wants to go wherever the view goes.
-	const bool bFree = !Mine.IsValid() || Way.X > 0.5;
+	// Whoever holds forward wants to go wherever the view goes. Whoever lies on the ground goes nowhere yet: when he is up again, the keys
+	// go by the view he sees then.
+	const bool bFree = !Mine.IsValid() || !Mine->IsUp() || Way.X > 0.5;
 	if (bFree || Way.X > -StickBack)
 	{
 		HeldBack = FVector::ZeroVector;

@@ -20,7 +20,7 @@ class UPrimitiveComponent;
  * Standing, stepping and falling, nothing holds the body up except its own legs pushing on the ground. When its weight is about
  * to leave its feet, it swings a leg to where it can catch itself. On the run it still needs a limited push and turn on its trunk
  * that do not come from its legs: see "The help" in docs/PHYSICS.md. There is none of it while two athletes touch.
- * The code is in ten files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthletePosture.cpp (head, trunk, arm swing), AthleteArms.cpp, AthleteGrip.cpp, AthleteStiffArm.cpp, AthleteBlock.cpp, AthleteRise.cpp (falling and getting up) and AthleteLook.cpp.
+ * The code is in eleven files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthletePosture.cpp (head, trunk, arm swing), AthleteArms.cpp, AthleteGrip.cpp, AthletePads.cpp (pads and flesh that give), AthleteStiffArm.cpp, AthleteBlock.cpp, AthleteRise.cpp (falling and getting up) and AthleteLook.cpp.
  */
 UCLASS()
 class LEVERAGE_API AAthlete : public APawn
@@ -363,6 +363,7 @@ private:
 	double Vigour = 1;        // of the arms and shoulders. Less when he jogs or is thrown off balance
 	double TwistShare = 1;    // of the usual twist
 	double ShoulderLead = 0;  // of the shoulders ahead of the hips into a turn, rad
+	double ArmTurn = 0;       // of the shoulders, to bring a stiff arm further ahead, rad
 	double TrunkTurn[3] = {0, 0, 0}; // how far pelvis, abdomen and chest should be turned from where he faces, rad
 	float Readiness = 0.f;    // 0 to 1, of someone who waits for an opponent
 	float WaitTime = 0.f;

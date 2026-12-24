@@ -26,7 +26,6 @@ namespace
 	constexpr double ShoulderTurn = 0.12;  // for every radian between the thighs, rad
 	constexpr double HipTurn = 0.07;
 	constexpr double WidestStride = 1;     // between the thighs, rad
-	constexpr double AbdomenShare = 0.4;   // of the turn. The chest does the rest
 	constexpr double LeadShare = 0.35;     // of the way to where he wants to go, that the shoulders turn ahead of the hips
 	constexpr double LeadMost = 0.3;       // rad
 	constexpr double LeadRate = 12;        // 1/s
@@ -143,7 +142,7 @@ void AAthlete::FeelStride(float DeltaSeconds)
 	ShoulderLead = FMath::FInterpTo(ShoulderLead, FMath::Clamp(Wish * LeadShare, -LeadMost, LeadMost), static_cast<double>(DeltaSeconds), LeadRate);
 	const double Ahead = FMath::Clamp(LeftAhead, -WidestStride, WidestStride) * TwistShare;
 	TrunkTurn[0] = Ahead * HipTurn;
-	TrunkTurn[2] = -Ahead * ShoulderTurn + ShoulderLead;
+	TrunkTurn[2] = -Ahead * ShoulderTurn + ShoulderLead + ArmTurn;
 	TrunkTurn[1] = FMath::Lerp(TrunkTurn[0], TrunkTurn[2], AbdomenShare);
 }
 

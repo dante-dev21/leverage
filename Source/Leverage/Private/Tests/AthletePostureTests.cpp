@@ -139,7 +139,7 @@ bool FTwistTest::RunTest(const FString&)
 					Arms[1].Add(-Athlete.BendDeg(UpperArmR));
 					Nod.Add(FMath::RadiansToDegrees(FMath::Asin(Athlete.GetPart(Head)->GetForwardVector().Z)));
 				});
-				if (Athlete.IsUp())
+				if (!Athlete.HasFallen()) // he may be up again
 				{
 					++Up;
 					Speed += Athlete.CentreOfMassVelocity().Size2D() * SimUnits::MPerCm;

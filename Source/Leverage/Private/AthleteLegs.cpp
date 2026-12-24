@@ -423,7 +423,8 @@ void AAthlete::PoseUpright(const FSense& Body, float DeltaSeconds)
 		AimLeg(Side, PelvisNow, Hip, Ankle, FlatFoot());
 	}
 
-	AimJoint(Abdomen, LowBendDeg * 0.5 * Low, 0);
-	AimJoint(Chest, LowBendDeg * 0.5 * Low, 0);
+	const FQuat Bend(FVector::RightVector, FMath::DegreesToRadians(LowBendDeg * 0.5 * Low));
+	AimJoint(Abdomen, Bend * FQuat(FVector::UpVector, ArmTurn * AbdomenShare));
+	AimJoint(Chest, Bend * FQuat(FVector::UpVector, ArmTurn * (1 - AbdomenShare)));
 	LookAround(DeltaSeconds, -LowBendDeg * 0.5 * Low);
 }

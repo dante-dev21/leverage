@@ -273,7 +273,8 @@ void AAthlete::PoseArms(float DeltaSeconds)
 	UpdateBall();
 	UpdateGrips(DeltaSeconds);
 
-	const bool bLimp = !bUp && FallTime > LimpAfterSeconds;
+	const bool bRising = Rising != ERise::Lying; // then getting up uses the arms
+	const bool bLimp = !bUp && !bRising && FallTime > LimpAfterSeconds;
 	// Hands come up for someone coming closer. A ball carrier keeps anyone near at arm's length.
 	const AAthlete* Meeting = bUp && !WrapTarget.IsValid() ? FindInFront(MeetReach) : nullptr;
 	if (Meeting && FVector::DotProduct(CentreOfMassVelocity() - Meeting->CentreOfMassVelocity(), Heading) > MeetSpeed)
@@ -290,7 +291,8 @@ void AAthlete::PoseArms(float DeltaSeconds)
 	const double SwingBack = 25 * FMath::Clamp(Balance.X / 0.15, -1.0, 1.0);
 	const AAthlete* Fending = Ball && bUp && Intent.bStiffArm && !Grips[1 - BallSide] ? FindToFend(1 - BallSide) : nullptr;
 	bArmOut &= Fending != nullptr;
-	const bool bCover = Ball && !bLimp && Intent.PadLevel >= CoverAt && !Grips[1 - BallSide] && !Fending;
+	ArmTurn = 0;
+	const bool bCover = Ball && !bLimp && !bRising && Intent.PadLevel >= CoverAt && !Grips[1 - BallSide] && !Fending;
 	if (Ball)
 	{
 		const double Reach = FVector::Dist(Parts[Hands[1 - BallSide]]->GetComponentLocation(), Ball->GetBody()->GetComponentLocation()) * SimUnits::MPerCm;

@@ -85,7 +85,7 @@ void AAthlete::StiffArm(int32 Side, const AAthlete& Other)
 		const FVector Hips = Parts[Pelvis]->GetComponentQuat().UnrotateVector(To);
 		const double Short = 90 - FMath::RadiansToDegrees(FMath::Atan2(Hips.Y * Outward[Side], Hips.X)); // of having him straight out from the shoulder
 		const double Share = -Outward[Side] * Turn * FMath::Clamp(Short / (WaistTurnDeg + ChestTurnDeg), -1.0, 1.0);
-		AimJoint(Abdomen, FQuat(FVector::UpVector, FMath::DegreesToRadians(WaistTurnDeg * Share)));
-		AimJoint(Chest, FQuat(FVector::UpVector, FMath::DegreesToRadians(ChestTurnDeg * Share)));
+		// Whoever poses the trunk adds this to it, so that the bend and the stride are kept.
+		ArmTurn = FMath::DegreesToRadians((WaistTurnDeg + ChestTurnDeg) * Share);
 	}
 }

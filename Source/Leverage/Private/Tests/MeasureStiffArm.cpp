@@ -79,14 +79,17 @@ namespace
 			FOneOnOneBrain Brain(Seed);
 			auto Place = [&](const AAthlete* Who) { return FVector2D(Who->CentreOfMass()) * SimUnits::MPerCm; };
 			auto Speed = [&](const AAthlete* Who) { return FVector2D(Who->CentreOfMassVelocity()) * SimUnits::MPerCm; };
+			double Ran = 0;
 			auto Steer = [&]
 			{
+				// Where he goes down the ball is dead, also when he gets up again.
+				Ran = Pair.Runner->IsDown() ? Ran : (Pair.Runner->CentreOfMass().X - Start.X) * SimUnits::MPerCm;
 				Pair.Runner->Intent.Move = FVector(1, 0, 0);
 				Pair.Runner->Intent.bStiffArm = bStiffArm && FVector2D::Distance(Place(Pair.Runner), Place(Pair.Tackler)) < 2.5;
 				Pair.Tackler->Intent = Brain.Defend({Place(Pair.Tackler), Speed(Pair.Tackler), Place(Pair.Runner), Speed(Pair.Runner), Pair.Tackler->IsWrapping()}, 1 / Pair.Rate);
 			};
 			Tries.Add(Pair, 4, Steer);
-			Tries.Metres += (Pair.Runner->CentreOfMass().X - Start.X) * SimUnits::MPerCm;
+			Tries.Metres += Ran;
 		}
 		return Tries;
 	}
