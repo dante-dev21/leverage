@@ -2,10 +2,10 @@
 
 Each milestone ends in something playable. Move on only when it is fun.
 
-1. **Lab (now).** One runner, three defenders, one ball. Question: does contact feel right?
-2. **One realistic body (next).** The hardest part and the biggest risk, so it goes in steps. Each step has its own tests:
-   1. Jointed skeleton with human segment masses, joint limits and strength. It can stand and be pushed.
-   2. Balance and stumbling steps. It recovers from a light shove and falls from a hard one.
+1. **Lab (playable).** One runner, three defenders, one ball. Question: does contact feel right?
+2. **One realistic body (now).** The hardest part and the biggest risk, so it goes in steps. Each step has its own tests:
+   1. *Done.* Jointed skeleton with human segment masses, joint limits and strength. It can stand and be pushed.
+   2. *Next.* Balance and stumbling steps. It catches itself from a shove that knocks it over today.
    3. Walking, running, cutting and stopping on real feet.
    4. Arms that reach, wrap and brace a fall.
    5. A realistic look on top: an original athlete, helmet and pads.

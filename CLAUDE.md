@@ -22,6 +22,16 @@ Run from the project root in PowerShell. Close the editor before building.
 `Scripts\Find-Engine.ps1` locates the engine version named in `Leverage.uproject`. Never hardcode an engine path.
 - To change engine version: update `EngineAssociation` in `Leverage.uproject` and the two `Source\*.Target.cs` files, then the docs.
 
+## Live link
+
+With the editor open, Claude can compile, press Play, run tests and take screenshots in it through Epic's Unreal MCP plugin. `.mcp.json` connects a Claude session started in this folder. It listens on this PC only.
+
+- `Build.ps1` is refused while the editor is open. Use the `CompileLiveCoding` tool instead.
+- It can report success when linking failed. Look for `error LNK` in its output.
+- Close the editor and use `Build.ps1` after adding a file to `LeverageSim`, changing a `Build.cs` or `.uproject`, and before committing.
+- `Test.ps1` tests the last full build, not live changes. For those, run the tests in the editor with `AutomationTestToolset`.
+- Console commands: `lev.Shove <Ns> <degrees>`, `lev.Reset`, `lev.Lab body|football`, and `lev.Muscle`, `lev.AnkleGain`, `lev.HipGain` for live tuning.
+
 ## Rules
 
 1. **Outcomes come from forces.** No code may decide that a tackle, block, catch or fumble succeeds. No dice rolls, no paired animations, no snapping players together. If a result looks wrong, fix the forces or the limits.
@@ -35,9 +45,9 @@ Run from the project root in PowerShell. Close the editor before building.
 
 ## Where things are
 
-- `Source/LeverageSim/`: pure maths (ball flight, push limits) and its tests
-- `Source/Leverage/`: actors. `Football`, `FootballPlayer`, `LabGameMode` (the test lab, built in code)
-- `Source/*/Private/Tests/`: automation tests. `Leverage.Physics.*` run real Chaos worlds
+- `Source/LeverageSim/`: pure maths (ball flight, push limits), the body plan of the athlete, and tests
+- `Source/Leverage/`: actors. `Athlete` (jointed body), `Football`, `FootballPlayer` (capsule), and the two labs
+- `Source/*/Private/Tests/`: automation tests. `Leverage.Body.*` and `Leverage.Physics.*` run real Chaos worlds
 - `docs/PHYSICS.md`: read before changing forces. It lists the known simplifications
 
 ## When changing things

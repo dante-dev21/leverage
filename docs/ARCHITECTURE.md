@@ -20,7 +20,10 @@ Rules, AI, playbook and UI should each become their own module when they start. 
 - `FAthleteProfile`: mass, top speed, drive force, balance, grip. The only place ratings live.
 - `AFootballPlayer`: turns intent into limited forces.
 - `AFootball`: rigid body with air drag, lift, overturning torque and gyroscopic spin.
-- `ALabGameMode`: builds a test field in code. A real match will get its own game mode.
+- `AAthlete`: the jointed body. Reads its parts, joints and strengths from `BodyPlan` in `LeverageSim`. It does not take intent yet.
+- `ABodyLabGameMode`: one athlete to shove around. This is what Play opens.
+- `ALabGameMode`: the football lab. A real match will get its own game mode.
+- `LabField`: the field and light both labs share, built in code.
 
 ## Frame order
 

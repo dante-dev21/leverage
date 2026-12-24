@@ -10,6 +10,21 @@ Built with Unreal Engine 5.9 and C++.
 2. Build: `powershell -ExecutionPolicy Bypass -File Scripts\Build.ps1`
 3. Open: `powershell -ExecutionPolicy Bypass -File Scripts\Edit.ps1`, then press Play.
 
+Play opens the **body lab**: one realistic jointed athlete to push around. Press Tab to switch to the **football lab**.
+
+Click inside the game view first, so it receives your keys.
+
+### Body lab
+
+| Action | Keys |
+|---|---|
+| Shove | Arrow keys |
+| Shove hard | Shift + arrow keys |
+| Stand up again | R |
+| Move the camera | WASD and mouse |
+
+### Football lab
+
 You are the runner in blue. Three defenders of different sizes come after you.
 
 | Action | Keyboard | Gamepad |
