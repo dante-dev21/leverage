@@ -9,6 +9,7 @@
 namespace
 {
 	constexpr float SetSeconds = 1.5f;
+	constexpr float SettleSeconds = 0.5f; // for fresh bodies to stand still, before the person with the ball may set off
 	constexpr float WhistleSeconds = 2.f;
 	// Where the defender lines up, so that no two carries start alike.
 	constexpr double NearestGapM = 8 * OneOnOne::MPerYard;
@@ -107,7 +108,8 @@ void AOneOnOneReferee::Tick(float DeltaSeconds)
 	switch (Phase)
 	{
 	case EPhase::Set:
-		if (PhaseTime > PhaseEnds)
+		// The person with the ball starts the carry by running. Not while something else holds the game up.
+		if (PhaseTime > PhaseEnds || (HumanSide == CarrierSide && PhaseEnds <= SetSeconds && PhaseTime > SettleSeconds && HumanIntent.Move.Size2D() > 0.1))
 		{
 			Phase = EPhase::Live;
 		}
