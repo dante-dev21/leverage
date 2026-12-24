@@ -16,8 +16,17 @@ namespace
 	TAutoConsoleVariable<float> CVarHelp(TEXT("lev.Help"), 1.f, TEXT("How much of the balancing help a running body may use, 0 to 1."));
 
 	// Speed
-	constexpr double LegSpeedMps = 7;       // the legs cannot swing fast enough for more yet
-	constexpr double LowSpeed = 0.65;       // of that with the pads all the way down
+	constexpr double RoughSpeedMps = 7;     // at 30 fps he steers his legs too coarsely for more, whatever his top speed
+	constexpr double FineSpeedMps = 9;      // from 60 fps
+	constexpr double RoughFade = 1;
+	constexpr double FineFade = 1.15;       // the push fades out at this many times his top speed, because every landing costs some speed again
+	constexpr double RoughDriveN = 800;     // at 30 fps the legs cannot keep up with a harder push
+	constexpr double TurnSpeedMps = 9;
+	constexpr double TryDrive = 0.75;
+	constexpr double CutPlain = 0;
+	constexpr double TurnCare = 1;          // how far a turn takes him back to the careful push
+	constexpr double TurnMemory = 0.6;      // this long after a turn he drives fully again, seconds
+	constexpr double LowSpeed = 0.7;        // of the speed upright, with the pads all the way down
 	constexpr double SpeedSeconds = 0.25;   // to make up a difference in speed, if muscle and grip allow
 	constexpr double GripShare = 0.6;       // of the grip that running plans with
 	constexpr double CutGripShare = 0.7;    // when turning or braking
@@ -40,11 +49,13 @@ namespace
 	constexpr double LowLeanDeg = 30;       // with the pads all the way down
 
 	// Rhythm
-	constexpr double FirstStanceSeconds = 0.28;
-	constexpr double ShortestStance = 0.14;
+	constexpr double FirstStanceSeconds = 0.25;
+	constexpr double ShortestStance = 0.1;
 	constexpr double LongestStance = 0.25;
-	constexpr double StanceTravelM = 0.95;  // how far the body passes over a foot
-	constexpr double AirSeconds = 0.12;     // between two steps
+	constexpr double StanceTravelM = 0.91;  // how far the body passes over a foot
+	constexpr double AirSeconds = 0.115;    // between two steps
+	constexpr double RealAir = 0.7;         // how much he goes by the way he really flies, not by the plan, when timing a landing
+	constexpr double LandLowerM = 0.08;     // how much lower than usual the hips are when a foot lands
 	constexpr double ReachBackM = 0.6;      // from hip to ankle before the leg runs out
 	constexpr double StartReachM = 0.45;    // speeding up takes shorter, quicker steps, because a leg far behind pushes weakly
 	constexpr double ReachAsideM = 0.42;
@@ -60,18 +71,24 @@ namespace
 	constexpr double CalfNm = 190;
 	constexpr double LatePush = 0.7;        // how much more of the push comes late in the step than early
 	constexpr double StartLatePush = 0.2;   // when speeding up, where the hip has little to hold back
-	constexpr double PoseShare = 0.03;      // how firmly the pushing leg also keeps its shape
+	constexpr double PoseShare = 0.05;      // how firmly the pushing leg also keeps its shape
 	constexpr double PoseFirmness = 0.7;
 	constexpr double PoseDamping = 0.02;
 	constexpr double TrunkRate = 10;        // rad/s
+	constexpr double FineTrunkRate = 15;    // upright, from 60 fps. Any slower frame would make it shake
+	constexpr double HipTurnNm = 35;        // the hip on the ground turns the pelvis back to where he is going, a modest share of what a hip can do
 
 	// Where the next foot lands
-	constexpr double PlaceMost = 0.5;       // m/s^2 of the wanted push that the foot is placed for. More looks bolder and falls more
+	constexpr double PlaceMost = 0.8;       // m/s^2 of the wanted push that the foot is placed for. More looks bolder and falls more
 	constexpr double PlaceThrough = 3;      // the same for a tackler who has met his man. No help holds him up any more, but that man does
 	constexpr double PlaceBackM = 0.45;     // behind the body at most when speeding up
-	constexpr double TrackM = 0.09;         // of each foot from the middle
+	constexpr double TrackM = 0.06;         // of each foot from the middle
 	constexpr double ClosestM = -0.03;      // how far a foot may land across the line of its hip
 	constexpr double CutClosestM = -0.2;    // when turning or braking. The inside foot has to cross under the body to push the right way
+	constexpr double LandAhead = 0.5;       // of the way the body passes over a foot, how much is still to come when it lands
+	constexpr double LandAheadFast = 0.4;   // at speed. A foot far ahead brakes, and the hip cannot carry the body on it
+	constexpr double LandAheadFromMps = 4;
+	constexpr double LandAheadToMps = 8;
 	constexpr double LandLegM = 0.875;      // a leg lands a little bent
 	constexpr double PressM = 0.01;         // aims below the grass, so that it lands for sure
 	constexpr double SweepBack = 1;         // of the speed of the ground, on landing
@@ -79,11 +96,13 @@ namespace
 
 	// The leg in the air
 	constexpr double HipSpeed = 14;         // rad/s
-	constexpr double KneeSpeed = 16;
-	constexpr double SmoothSeconds = 0.08;  // no move of the leg is planned shorter
-	constexpr double SmoothFrames = 3.5;    // nor finer than the frame rate allows
-	constexpr double HipAt = 0.6;           // of the swing, when the thigh is up
+	constexpr double KneeSpeed = 20;
+	constexpr double SmoothSeconds = 0.04;  // no move of the leg is planned shorter
+	constexpr double SmoothFrames = 3;      // nor finer than the frame rate allows
+	constexpr double HipAt = 0.6;           // of the swing, when the thigh is up. This and the next only at 30 fps
 	constexpr double HipOverDeg = 5;        // how much higher than it lands
+	constexpr double HipBackRate = 100;     // how fast the thigh gets up speed again on the way back down, rad/s^2
+	constexpr double SquareShare = 0.4;     // of a twisted pelvis, that the leg trusts to be straight again on landing
 	constexpr double FoldAt = 0.45;         // of the swing, when the knee is most bent
 	constexpr double FoldSlowDeg = 75;
 	constexpr double FoldFastDeg = 105;
@@ -196,7 +215,7 @@ bool AAthlete::WantsToRun(const FSense& Body) const
 FVector2D AAthlete::WantedVelocity() const
 {
 	const double Effort = FMath::Min(1.0, Intent.Move.Size2D());
-	return Effort > 0.1 ? FVector2D(Intent.Move).GetSafeNormal() * FMath::Min<double>(Profile.TopSpeedMps, LegSpeedMps) * FMath::Pow(Effort, 0.75) * FMath::Lerp(1.0, LowSpeed, static_cast<double>(Intent.PadLevel)) : FVector2D::ZeroVector;
+	return Effort > 0.1 ? FVector2D(Intent.Move).GetSafeNormal() * FMath::Min<double>(Profile.TopSpeedMps, FMath::Lerp(RoughSpeedMps, FMath::Lerp(FineSpeedMps, TurnSpeedMps, JustTurned), Finely)) * FMath::Pow(Effort, 0.75) * FMath::Lerp(1.0, LowSpeed, static_cast<double>(Intent.PadLevel)) : FVector2D::ZeroVector;
 }
 
 bool AAthlete::IsDrivingThrough() const
@@ -223,7 +242,9 @@ FVector2D AAthlete::WantedAcceleration(const FVector2D& Velocity) const
 	// Speeding up costs muscle. Slowing down and turning are limited by grip.
 	const FVector2D Way = Velocity.GetSafeNormal();
 	const double Ahead = Acceleration | Way;
-	const double Muscle = BodyMechanics::DriveForceAtSpeedN(Profile.DriveForceN, Velocity.Size(), Profile.TopSpeedMps) / MassKg;
+	const double Freely = Finely * (1 - TurnCare * JustTurned);
+	const double DriveN = FMath::Min<double>(Profile.DriveForceN * TryDrive, FMath::Lerp(RoughDriveN, static_cast<double>(Profile.DriveForceN) * TryDrive, Freely));
+	const double Muscle = BodyMechanics::DriveForceAtSpeedN(DriveN, Velocity.Size(), Profile.TopSpeedMps * FMath::Lerp(RoughFade, FineFade, Freely)) / MassKg;
 	if (Ahead > Muscle)
 	{
 		Acceleration -= Way * (Ahead - Muscle);
@@ -368,6 +389,10 @@ void AAthlete::Stride(const FSense& Body, const FVector2D& Acceleration, float D
 	else
 	{
 		FlightTime += DeltaSeconds;
+		// He feels how high and how fast he flies, and has the foot ready when the hips have come down to where it can carry them.
+		const double Above = FMath::Max(0.0, Body.Pelvis.Z - (Body.Ground + RideHeight - LandLowerM));
+		const double Down = (Body.Velocity.Z + FMath::Sqrt(FMath::Square(Body.Velocity.Z) + 2 * SimUnits::GravityMps2 * Above)) / SimUnits::GravityMps2;
+		FlightSeconds = FMath::Lerp(static_cast<double>(FlightSeconds), FMath::Clamp(FlightTime + Down, 0.5 * FlightSeconds, 1.5 * FlightSeconds), RealAir * Finely * (1 - CutPlain * JustTurned));
 	}
 	if (StanceSide == INDEX_NONE)
 	{
@@ -386,6 +411,8 @@ void AAthlete::Stride(const FSense& Body, const FVector2D& Acceleration, float D
 void AAthlete::Run(const FSense& Body, float DeltaSeconds)
 {
 	const FVector2D Velocity(Body.Velocity);
+	Finely = FMath::Clamp(2 - 60 * static_cast<double>(DeltaSeconds), 0.0, 1.0);
+	JustTurned = FMath::Max(Cutting, JustTurned - DeltaSeconds / TurnMemory);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		// Physics tells of a landing foot a frame late, when it may have slid on already.
@@ -518,7 +545,7 @@ void AAthlete::Drive(const FSense& Body, const FVector2D& Acceleration, const FV
 		Error += Off.ToRotationVector() * TrunkShare[Index];
 	}
 	const FVector Spin = (Parts[Pelvis]->GetPhysicsAngularVelocityInRadians() + Parts[Abdomen]->GetPhysicsAngularVelocityInRadians() + Parts[Chest]->GetPhysicsAngularVelocityInRadians()) / 3;
-	const double Rate = TrunkRate;
+	const double Rate = FMath::Lerp(TrunkRate, FineTrunkRate, Finely * (1 - Low) * (1 - CutPlain * JustTurned));
 	const FVector Level = (Error * Rate * Rate - Spin * 2 * Rate) * 12 + SwingNm; // swinging a leg forward tips the trunk the same way
 
 	// A push through the centre of mass moves the body without turning it. Anything beside that needs help to stay level.
@@ -544,7 +571,11 @@ void AAthlete::Drive(const FSense& Body, const FVector2D& Acceleration, const FV
 	const FVector2D Tilt = Clamped(FVector2D(Level.X, Level.Y) - FVector2D(Beside.Y, -Beside.X) * Body.Height, Most);
 	const double MostTurn = HelpTurnNm * Allowed;
 	const double FromPush = -Arm.X * Push.Y + Arm.Y * Push.X; // the push turns the body when the foot is off to one side
-	HelpNm = FVector(Tilt, FMath::Clamp((Error.Z * Rate * Rate - Spin.Z * 2 * Rate) * TurnInertia - FromPush, -MostTurn, MostTurn));
+	// The hip turns what it can against the foot on the grass. Only the rest needs help.
+	const double TurnNm = (Error.Z * Rate * Rate - Spin.Z * 2 * Rate) * TurnInertia - FromPush;
+	const double HipDoesNm = FMath::Clamp(TurnNm, -HipTurnNm, HipTurnNm) * FMath::Min(1.0, Push.Z / Weight);
+	TurnJoint(Thighs[StanceSide], FVector(0, 0, -HipDoesNm));
+	HelpNm = FVector(Tilt, FMath::Clamp(TurnNm - HipDoesNm, -MostTurn, MostTurn));
 	const double Slack = FMath::Clamp(0.85 * Push.Z - FVector2D(Push).Size(), 0.0, HelpPushN * Allowed);
 	HelpN = FVector(Clamped(Through + Extra - FVector2D(Push), Slack), FMath::Clamp(Up - Push.Z, 0.0, HelpLiftN * Allowed));
 	Lifted = (Push.Z + HelpN.Z) / MassKg;
@@ -576,7 +607,8 @@ FVector AAthlete::SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acce
 	const double HeelUp = FMath::DegreesToRadians(8.0);
 	// By then the other leg will have pushed the body some more.
 	const FVector2D Then = Velocity + Acceleration * (StanceSide == INDEX_NONE ? 0.0 : FMath::Max(0.0, static_cast<double>(StanceSeconds - StanceTime)));
-	FVector2D Land = Then * (StanceNext * 0.5) - Placing * (Body.Height / SimUnits::GravityMps2) + Right * (TrackM * Outward[Side]);
+	const double Ahead = FMath::GetMappedRangeValueClamped(FVector2D(LandAheadFromMps, LandAheadToMps), FVector2D(LandAhead, LandAheadFast), Speed);
+	FVector2D Land = Then * (StanceNext * Ahead) - Placing * (Body.Height / SimUnits::GravityMps2) + Right * (TrackM * Outward[Side]);
 	Land += FVector2D(Body.Mass) - FVector2D(Hip); // from the hip
 	Land -= Forward * 0.05; // the middle of the foot is ahead of the ankle
 	// Legs do not cross, except in a cut.
@@ -600,6 +632,10 @@ FVector AAthlete::SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acce
 	FQuat Bent;
 	(PelvisNow.Inverse() * Landed.Thigh).ToSwingTwist(FVector::RightVector, Aside, Bent);
 	const double HipEnd = FMath::UnwindRadians(Bent.GetTwistAngle(FVector::RightVector));
+	// A leg that keeps pointing straight ahead while the pelvis twists under it twists the pelvis further, so it gives way a little.
+	const double Twisted = FMath::FindDeltaAngleRadians(Heading.HeadingAngle(), PelvisNow.GetAxisX().HeadingAngle());
+	FQuat Unused;
+	((FQuat(FVector::UpVector, -SquareShare * Finely * Twisted) * PelvisNow).Inverse() * Landed.Thigh).ToSwingTwist(FVector::RightVector, Aside, Unused);
 	const double KneeEnd = FMath::UnwindRadians((Landed.Thigh.Inverse() * Landed.Shank).GetTwistAngle(FVector::RightVector));
 	const double Sweep = (Velocity | Forward) * SweepBack * FMath::Min(1.0, SweepFrame / DeltaSeconds) / FMath::Max(0.5, Drop);
 
@@ -615,12 +651,15 @@ FVector AAthlete::SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acce
 	const double KneeBend = FMath::UnwindRadians(ShankNow.GetTwistAngle(FVector::RightVector));
 	const FVector HipTurning = Turning(Thighs[Side]);
 	const FVector KneeTurning = Turning(Shanks[Side]);
+	const double Pitch = FMath::Atan2(PelvisNow.GetAxisX() | FVector::DownVector, PelvisNow.GetAxisZ().Z);
+	const double PitchRate = Parts[Pelvis]->GetPhysicsAngularVelocityInRadians() | PelvisNow.GetAxisY();
 
 	// The gentlest way to get there in the time left. The knee first folds, to make the leg short and quick.
 	const double Soonest = FMath::Max(SmoothSeconds, SmoothFrames * DeltaSeconds);
 	auto Ease = [HalfFrame, Soonest](double From, double Rate, double End, double EndRate, double Seconds)
 	{
 		const double Left = FMath::Max(Seconds, Soonest);
+		End += EndRate * (Left - Seconds); // a plan that reaches past the landing has to go on sweeping, or the foot would still fly forward when it lands
 		const double First = 6 * (End - From) / (Left * Left) - (4 * Rate + 2 * EndRate) / Left;
 		const double Last = -6 * (End - From) / (Left * Left) + (2 * Rate + 4 * EndRate) / Left;
 		return FMath::Clamp(FMath::Lerp(First, Last, FMath::Min(1.0, HalfFrame / Left)), -300.0, 300.0);
@@ -631,13 +670,14 @@ FVector AAthlete::SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acce
 	const double Fold = FMath::Max(Needed, FMath::DegreesToRadians(FMath::Lerp(FoldSlowDeg, FoldFastDeg, FMath::Clamp(Speed / 6, 0.0, 1.0))));
 	const double FoldLeft = Whole * FoldAt - SwingTime[Side];
 	// The thigh comes up first and the shin reaches out after it.
-	const double HipLeft = Whole * HipAt - SwingTime[Side];
-	double HipGain = HipLeft > HalfFrame ? Ease(HipBend, HipTurning.Y, HipEnd - FMath::DegreesToRadians(HipOverDeg), 0, HipLeft) : Ease(HipBend, HipTurning.Y, HipEnd, Sweep, ToLand);
+	// It has to turn around early enough, and high enough, to come down as fast as the ground passes by.
+	const double Turnaround = FMath::Max(0.0, Sweep / HipBackRate);
+	const double HipLeft = FMath::Lerp(Whole * HipAt - SwingTime[Side], ToLand - Turnaround, Finely);
+	const double HipOver = FMath::Lerp(FMath::DegreesToRadians(HipOverDeg), 0.5 * Sweep * Turnaround, Finely);
+	double HipGain = HipLeft > HalfFrame ? Ease(HipBend, HipTurning.Y, HipEnd - HipOver, 0, HipLeft) : Ease(HipBend, HipTurning.Y, HipEnd, Sweep - PitchRate, ToLand);
 	double KneeGain = FoldLeft > HalfFrame ? Ease(KneeBend, KneeTurning.Y, Fold, 0, FoldLeft) : Ease(KneeBend, KneeTurning.Y, KneeEnd, 0, ToLand);
 
 	// Do not straighten the knee before the thigh is far enough forward, or the toes scrape the ground on the way past.
-	const double Pitch = FMath::Atan2(PelvisNow.GetAxisX() | FVector::DownVector, PelvisNow.GetAxisZ().Z);
-	const double PitchRate = Parts[Pelvis]->GetPhysicsAngularVelocityInRadians() | PelvisNow.GetAxisY();
 	if (ToLand > GapUntil)
 	{
 		const double ThighSoon = Pitch + HipBend + (PitchRate + HipTurning.Y) * GapSeconds;

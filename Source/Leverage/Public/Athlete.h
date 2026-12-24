@@ -357,6 +357,8 @@ private:
 	bool bRunning = false;
 	double Cutting = 0;    // turning or braking, 0 to 1
 	double SpeedingUp = 0; // 0 to 1, and none while cutting
+	double JustTurned = 0; // 1 in a cut, and back to 0 when he has run straight for a moment
+	double Finely = 1;     // how finely the frame rate lets him steer his legs, 0 at 30 fps and 1 from 60
 	UPROPERTY() TArray<TObjectPtr<UPhysicsConstraintComponent>> PassLinks;
 	int32 StanceSide = INDEX_NONE; // the foot on the ground, if any
 	int32 LandSide = 0;            // the foot that lands next

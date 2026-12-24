@@ -1,4 +1,5 @@
 #include "PairField.h"
+#include "Football.h"
 #include "SimUnits.h"
 #include "Components/PrimitiveComponent.h"
 
@@ -99,6 +100,42 @@ bool FRunStraightTest::RunTest(const FString&)
 			AddInfo(FString::Printf(TEXT("%.0f fps: runs at %.1f m/s, %.1f m/s sideways, %.1f m/s after a cut, then stops to %.2f m/s, %s. Help up to %.0f N along, %.0f N up, %.0f N·m"), Rate, Straight, Sideways, Cut, Stopped, bUp ? TEXT("up") : TEXT("FELL"), Drill.MostPushN, Drill.MostLiftN, Drill.MostTurnNm));
 			TestTrue(TEXT("The help stays within its limits"), Drill.MostPushN < 401 && Drill.MostLiftN < 301 && Drill.MostTurnNm < 540);
 			return bUp && Straight > 4 && FMath::Abs(Sideways) < 0.8 && Cut > 3.5 && Stopped < 0.4;
+		}));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunFastTest, "Leverage.Run.ReachesFullSpeed", PhysicsTestFlags)
+bool FRunFastTest::RunTest(const FString&)
+{
+	// Straight ahead with the ball, from standing. At 30 fps he steers his legs too coarsely for this speed.
+	constexpr double TenYardsM = 9.144;
+	for (const float Rate : {60.f, 120.f})
+	{
+		TestTrue(TEXT("Gets to full speed, keeps it and stays up"), MostlyWorks(Rate, [this, Rate](float Yaw)
+		{
+			FRunField Drill(Rate, Yaw, 1);
+			AFootball* Ball = Drill.Field.World->SpawnActor<AFootball>(Drill.Athlete->GetActorLocation() + Drill.Athlete->GetActorRightVector() * 60, FRotator::ZeroRotator);
+			TestTrue(TEXT("Has the ball"), Drill.Athlete->TakeBall(Ball));
+			Drill.Run(0.3);
+			const FVector From = Drill.Athlete->GetPart(Pelvis)->GetComponentLocation();
+			Drill.Athlete->Intent.Move = Drill.Direction(0);
+			double TenYards = 0, Kept = 0, Slowest = MAX_dbl;
+			for (int32 Frame = 1; Frame <= 6 * Rate; ++Frame)
+			{
+				Drill.Run(1 / Rate);
+				const double Gone = ((Drill.Athlete->GetPart(Pelvis)->GetComponentLocation() - From) | Drill.Direction(0)) * SimUnits::MPerCm;
+				TenYards = TenYards == 0 && Gone > TenYardsM ? Frame / Rate : TenYards;
+				if (Frame > 3 * Rate)
+				{
+					Kept += Drill.Speed(0) / (3 * Rate);
+					Slowest = FMath::Min(Slowest, Drill.Speed(0));
+				}
+			}
+			const bool bUp = !Drill.Athlete->HasFallen();
+			AddInfo(FString::Printf(TEXT("%.0f fps: 9.1 m after %.2f s, then %.1f m/s for 3 s and never under %.1f, %s"), Rate, TenYards, Kept, Slowest, bUp ? TEXT("up") : TEXT("FELL")));
+			TestTrue(TEXT("The help stays within its limits"), Drill.MostPushN < 401 && Drill.MostLiftN < 301 && Drill.MostTurnNm < 540);
+			return bUp && TenYards > 0 && TenYards < 2.2 && Kept > 7.5 && Slowest > 6.5;
 		}));
 	}
 	return true;

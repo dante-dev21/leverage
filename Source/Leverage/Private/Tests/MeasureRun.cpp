@@ -1,5 +1,6 @@
 #include "Athlete.h"
 #include "AthleteParts.h"
+#include "Football.h"
 #include "SimUnits.h"
 #include "TestField.h"
 #include "ToolFile.h"
@@ -32,6 +33,12 @@ namespace
 			// Away from the origin and turned, so that a mix-up between body and world directions shows.
 			Athlete = Field.World->SpawnActor<AAthlete>(FVector(300, -200, 102.5), Facing);
 			Run(Wait);
+		}
+
+		/** Under the right arm. */
+		bool HandBall()
+		{
+			return Athlete->TakeBall(Field.World->SpawnActor<AFootball>(Athlete->GetActorLocation() + Athlete->GetActorRightVector() * 60, FRotator::ZeroRotator));
 		}
 
 		FVector Direction(double Degrees) const { return FRotator(0, Facing.Yaw + Degrees, 0).Vector(); }
@@ -308,6 +315,67 @@ namespace
 		}
 	}
 
+	/** From standing to full speed with the ball, straight ahead: how soon, how fast, and what the stride is like at that speed. */
+	void MeasureDash(const TArray<FString>& Args)
+	{
+		const float Rate = Args.Num() > 0 ? FMath::Max(5.f, FCString::Atof(*Args[0])) : 60.f;
+		const int32 Tries = Args.Num() > 1 && Args[1].IsNumeric() ? FCString::Atoi(*Args[1]) : 8;
+		const bool bLow = Args.Contains(TEXT("low"));
+		constexpr double TenYardsM = 9.144;
+		double Most = 0, Kept = 0, Least = MAX_dbl, Tens = 0, Skate = 0, Help = 0, Lean = 0, Air = 0, Rhythm = 0, Down = 0;
+		int32 Fell = 0;
+		for (int32 Try = 0; Try < Tries; ++Try)
+		{
+			FDrill Drill(Rate, 130.f + Try * 360.f / Tries, 1.f + 0.13f * Try);
+			Drill.HandBall();
+			Drill.Run(0.3);
+			Drill.Athlete->Intent.PadLevel = bLow;
+			Drill.Go(0);
+			const FVector From = Drill.Place();
+			const double Begin = Drill.Clock;
+			double To4 = -1, Ten = -1, Top = 0, Slowest = MAX_dbl;
+			auto Watch = [&]
+			{
+				const double Speed = Drill.Velocity() | Drill.Direction(0);
+				To4 = To4 < 0 && Speed > 4 ? Drill.Clock - Begin : To4;
+				Ten = Ten < 0 && ((Drill.Place() - From) | Drill.Direction(0)) > TenYardsM ? Drill.Clock - Begin : Ten;
+				Top = FMath::Max(Top, Speed);
+				Slowest = Drill.bNoting ? FMath::Min(Slowest, Speed) : Slowest;
+			};
+			Drill.Run(3, Watch);
+			Drill.bNoting = true;
+			Drill.Run(3, Watch);
+			if (Drill.Athlete->HasFallen())
+			{
+				++Fell;
+				Say(FString::Printf(TEXT("%.0f fps dash: FELL, 9.1 m after %.2f s, fastest %.1f m/s"), Rate, Ten, Top));
+				continue;
+			}
+			const double T = Drill.Noted;
+			const double Speed = Drill.SpeedSum / T;
+			const double Steps = FMath::Max(1, Drill.Contacts) / T;
+			Say(FString::Printf(TEXT("%.0f fps dash: 4 m/s after %.2f s, 9.1 m after %.2f s, %.1f m/s (never under %.1f), %.1f steps/s of %.2f m, %.0f ms down and %.0f in the air, skates %.2f m/s, lean %.0f deg, bobs %.0f cm, knee %.0f deg, help %.2f"),
+				Rate, To4, Ten, Speed, Slowest, Steps, Speed / Steps, 1000 * Drill.SkateTime / T / Steps, 1000 * Drill.Air / T / Steps, Drill.Skate / FMath::Max(Drill.SkateTime, 0.001), Drill.Lean / T, (Drill.High - Drill.Low) * 100, Drill.Knee, Drill.Help / T));
+			Most = FMath::Max(Most, Top);
+			Kept += Speed;
+			Least = FMath::Min(Least, Slowest);
+			Tens += Ten;
+			Skate += Drill.Skate / FMath::Max(Drill.SkateTime, 0.001);
+			Help += Drill.Help / T;
+			Lean += Drill.Lean / T;
+			Air += Drill.Air / T;
+			Rhythm += Steps;
+			Down += 1000 * Drill.SkateTime / T / Steps;
+		}
+		const double Of = FMath::Max(1, Tries - Fell);
+		Say(FString::Printf(TEXT("%.0f fps DASH%s fell %d of %d, 9.1 m in %.2f s, %.2f m/s, fastest %.1f, never under %.1f, %.1f steps/s, down %.0f ms, air %.0f%%, skates %.2f, lean %.0f, help %.2f"),
+			Rate, bLow ? TEXT(" low") : TEXT(""), Fell, Tries, Tens / Of, Kept / Of, Most, Fell < Tries ? Least : 0.0, Rhythm / Of, Down / Of, 100 * Air / Of, Skate / Of, Lean / Of, Help / Of));
+		if (Args.Num() > 0 && Args.Last() == TEXT("quit"))
+		{
+			FPlatformMisc::RequestExit(true);
+		}
+	}
+
 	/** One number out of several starts: the middle one, and the fastest and slowest. Milliseconds. */
 	FString Spread(TArray<double> Seconds, int32 Of)
 	{
@@ -457,6 +525,7 @@ namespace
 	FAutoConsoleCommand MeasureCommand(TEXT("lev.MeasureRun"), TEXT("lev.MeasureRun <frames per second> [low] [quit]: puts the jointed athlete through running drills, or only those with the pads down, and logs how it does."), FConsoleCommandWithArgsDelegate::CreateStatic(&MeasureRun));
 	FAutoConsoleCommand WeaveCommand(TEXT("lev.MeasureWeave"), TEXT("lev.MeasureWeave <frames per second> <first seed> <tries> [quit]: how long it stays up while changing direction all the time."), FConsoleCommandWithArgsDelegate::CreateStatic(&MeasureWeave));
 	FAutoConsoleCommand AnswerCommand(TEXT("lev.MeasureAnswer"), TEXT("lev.MeasureAnswer <frames per second> [quit]: how soon the body answers a key, and how loose it looks."), FConsoleCommandWithArgsDelegate::CreateStatic(&MeasureAnswer));
+	FAutoConsoleCommand DashCommand(TEXT("lev.MeasureDash"), TEXT("lev.MeasureDash <frames per second> [tries] [low] [quit]: straight ahead with the ball, from standing to full speed."), FConsoleCommandWithArgsDelegate::CreateStatic(&MeasureDash));
 	FAutoConsoleCommand TraceCommand(TEXT("lev.TraceRun"), TEXT("Records a drill to a file."), FConsoleCommandWithArgsDelegate::CreateStatic(&TraceRun));
 }
 
