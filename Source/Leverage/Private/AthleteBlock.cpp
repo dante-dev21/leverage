@@ -104,7 +104,9 @@ bool AAthlete::WantsToBlock(const FSense& Body) const
 	{
 		return false;
 	}
-	return Intent.Move.Size2D() < 0.1 || InTouch > 0.f || FindInFront(SquareUpM);
+	// With nobody in front of him any more, or only someone who lies there, he runs on.
+	const AAthlete* Other = FindInFront(SquareUpM);
+	return Intent.Move.Size2D() < 0.1 || (Other && Other->bUp);
 }
 
 void AAthlete::StartBlock(const FSense& Body)
@@ -346,7 +348,9 @@ void AAthlete::PoseBlock(const FSense& Body, const FVector2D& Speed, float Delta
 	const double Twist = bStepping ? FMath::Clamp(Wanted, -FootTwistNm, FootTwistNm) : 0;
 	const double Missing = Wanted - Twist - FVector2D::CrossProduct(Arm, Along);
 	const double Beside = bStepping ? Outward[1 - SwingSide] * FMath::Max(0.12, FMath::Abs(Arm | Right)) : 0;
-	const double Couple = bStepping ? 0 : FMath::Clamp(Missing / FMath::Max(0.2, Span | Right), -CoupleN, CoupleN);
+	// The lighter foot sets how much: it can only push along the ground while it is pressed down.
+	const double MostCouple = FMath::Min(CoupleN, GripUse * Up * FMath::Min(Share[0], Share[1]));
+	const double Couple = bStepping ? 0 : FMath::Clamp(Missing / FMath::Max(0.2, Span | Right), -MostCouple, MostCouple);
 	const FVector2D Turned = bStepping ? Forward * FMath::Clamp(-Missing / Beside, -CoupleN, CoupleN) : FVector2D::ZeroVector;
 	const FVector Push(Clamped(Along + Turned, Up * GripUse), Up);
 	Pressing = Pressure;

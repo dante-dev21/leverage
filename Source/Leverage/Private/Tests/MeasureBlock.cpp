@@ -65,6 +65,7 @@ namespace
 					UE_LOG(LogTemp, Display, TEXT("BLOCK %.2f | %s | %s"), Pair.Clock, *Tell(Who[0]), *Tell(Who[1]));
 				}
 			};
+			double Began = 0; // the drive
 			Pair.Run(1);
 			Who[0]->Intent.bBlock = true;
 			Who[0]->Intent.PadLevel = Mine;
@@ -87,6 +88,7 @@ namespace
 			{
 				Who[1]->Intent.bBlock = What == TEXT("drive") || What == TEXT("push");
 				Pair.Run(What == TEXT("stand") ? 1 : 0.6);
+				Began = Pair.Clock;
 				Who[0]->Intent.Move = Ahead;
 				Who[1]->Intent.Move = What == TEXT("drive") ? -Ahead : FVector::ZeroVector;
 				Pair.Run(3);
@@ -94,7 +96,8 @@ namespace
 			Sum += Along(Who[0]);
 			for (int32 Side = 0; Side < 2; ++Side)
 			{
-				Stood[Side] += Fell[Side] < 0 ? Pair.Clock : Fell[Side];
+				Fell[Side] = Fell[Side] < 0 ? -1 : FMath::Max(0.0, Fell[Side] - Began);
+				Stood[Side] += Fell[Side] < 0 ? Pair.Clock - Began : Fell[Side];
 			}
 			MineUp += Fell[0] < 0;
 			TheirsUp += Fell[1] < 0;

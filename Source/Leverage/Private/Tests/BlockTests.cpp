@@ -73,7 +73,8 @@ namespace
 	{
 		double MovedM = 0;       // the first one, the way he faces
 		double StoodSeconds = 0; // after the push began, whoever fell first
-		double MostHelp = 0;     // N and Nm together, of both, while they block
+		double MostHelp = 0;     // N and Nm together, of both, while both are up
+		double HelpAfter = 0;    // and after one fell
 		double Touched = 0;      // share of the time
 	};
 
@@ -103,7 +104,9 @@ namespace
 			Push.Touched += Who[0]->IsInTouch() ? 1 / (Rate * Seconds) : 0;
 			for (const AAthlete* One : Who)
 			{
-				Push.MostHelp = FMath::Max(Push.MostHelp, One->IsBlocking() ? One->HelpForceN().Size() + One->HelpTorqueNm().Size() : 0.0);
+				// Once one of them lies there, the other runs on, and a runner is helped.
+				double& Most = bBothUp ? Push.MostHelp : Push.HelpAfter;
+				Most = FMath::Max(Most, One->HelpForceN().Size() + One->HelpTorqueNm().Size());
 			}
 		});
 		Push.MovedM = FVector::DotProduct(Who[0]->CentreOfMass() - From, Ahead) * SimUnits::MPerCm;
@@ -135,7 +138,7 @@ bool FBlockLowManTest::RunTest(const FString&)
 	constexpr int32 Starts = 8;
 	for (const float Rate : Rates)
 	{
-		double Low = 0, Stood = 0, Help = 0, Touched = 0;
+		double Low = 0, Stood = 0, Help = 0, After = 0, Touched = 0;
 		int32 LowWon = 0;
 		for (int32 Start = 0; Start < Starts; ++Start)
 		{
@@ -148,8 +151,9 @@ bool FBlockLowManTest::RunTest(const FString&)
 			Stood += Push.StoodSeconds / Starts;
 			Touched += Push.Touched / Starts;
 			Help = FMath::Max(Help, Push.MostHelp);
+			After = FMath::Max(After, Push.HelpAfter);
 		}
-		AddInfo(FString::Printf(TEXT("%.0f fps: the low man gained %.2f m on average in two seconds, and ground in %d of %d; both stood for %.1f s, touching for %.0f%% of it"), Rate, Low, LowWon, Starts, Stood, Touched * 100));
+		AddInfo(FString::Printf(TEXT("%.0f fps: the low man gained %.2f m on average in two seconds, and ground in %d of %d; both stood for %.1f s, touching for %.0f%% of it; help %.0f, and %.0f after one fell"), Rate, Low, LowWon, Starts, Stood, Touched * 100, Help, After));
 		TestTrue(TEXT("The low man drives the tall one back"), Low > 0.1);
 		TestTrue(TEXT("In most tries"), LowWon * 2 > Starts);
 		TestTrue(TEXT("Both stay on their feet for a sensible time"), Stood > 1.4);
@@ -199,7 +203,7 @@ bool FBlockStanceTest::RunTest(const FString&)
 		TestTrue(TEXT("Slides to the left"), Back > 0.3);
 		TestTrue(TEXT("Slides to the right"), Went > 0.3);
 		TestTrue(TEXT("The feet never cross"), Narrowest > 0.05);
-		TestTrue(TEXT("Stays up"), Me->IsUp());
+		TestFalse(TEXT("Falls"), Me->HasFallen());
 		TestEqual(TEXT("Without any help"), Help, 0.0);
 	}
 	return true;
@@ -222,7 +226,8 @@ bool FBlockNobodyTest::RunTest(const FString&)
 		Pair.Run(BlockDrill::SecondsToGetThere + 0.1, [&]
 		{
 			BlockDrill::FView View;
-			View.Rusher = FVector2D(FVector::DotProduct(Rusher->CentreOfMass() - From, Way) * SimUnits::MPerCm, 0);
+			const FVector Went = Rusher->CentreOfMass() - From;
+			View.Rusher = FVector2D(FVector::DotProduct(Went, Way), FVector::DotProduct(Went, Pair.Direction(90))) * SimUnits::MPerCm;
 			View.bDown = Rusher->IsDown();
 			Rush.Watch(View, 1 / Rate);
 		});

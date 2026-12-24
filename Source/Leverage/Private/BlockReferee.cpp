@@ -4,6 +4,7 @@
 #include "LabField.h"
 #include "SimUnits.h"
 #include "Engine/World.h"
+#include "PhysicsEngine/PhysicsSettings.h"
 
 namespace
 {
@@ -83,6 +84,9 @@ void ABlockReferee::SetUpTry()
 void ABlockReferee::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// Physics covers no more than this of a long frame, and the clock must not run on while the rusher stands still.
+	const UPhysicsSettings* Settings = UPhysicsSettings::Get();
+	DeltaSeconds = FMath::Min(DeltaSeconds, Settings->MaxSubstepDeltaTime * Settings->MaxSubsteps);
 	PhaseTime += DeltaSeconds;
 	switch (Phase)
 	{
