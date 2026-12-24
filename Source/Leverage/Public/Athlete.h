@@ -59,6 +59,9 @@ public:
 	/** Hands that have closed on another athlete. Only a hand or forearm that touched them can hold on. */
 	int32 HandsHolding() const;
 	bool IsWrapping() const { return HandsHolding() > 0; }
+	bool IsBlocking() const { return bBlocking; }
+	bool IsInTouch() const { return InTouch > 0.f; }
+	FVector2D BlockLoad() const { return Leaning; }
 	AAthlete* GetHeld() const { return IsWrapping() ? WrapTarget.Get() : nullptr; }
 
 	/** Any push on the body that did not come through its joints or from touching something, averaged over the last frame. Zero means every step is real. */
@@ -127,8 +130,8 @@ private:
 	::Balance::FLegPose SolveLeg(const FVector& Hip, const FVector& Ankle) const;
 	/** Poses a leg in the air so its ankle reaches a place. */
 	void AimLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hip, const FVector& Ankle, const FQuat& FootRotation);
-	/** Pushes on the ground with a planted leg so that it answers with a force at a point. Hold pose, 0 to 1, is how firmly it also keeps its shape. */
-	void PushLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hip, const FVector& Ankle, const FVector& PressureM, const FVector& ForceN, double HoldPose, float DeltaSeconds, const FQuat& FootRotation);
+	/** Pushes on the ground with a planted leg so that it answers with a force at a point, and with a turn if one is asked for. Hold pose, 0 to 1, is how firmly it also keeps its shape. */
+	void PushLeg(int32 Side, const FQuat& PelvisRotation, const FVector& Hip, const FVector& Ankle, const FVector& PressureM, const FVector& ForceN, double HoldPose, float DeltaSeconds, const FQuat& FootRotation, const FVector& TurnNm = FVector::ZeroVector);
 
 	FSense Sense() const;
 	/** Height of the turf under the body, which may be in the air. */
@@ -189,6 +192,21 @@ private:
 	void TurnJoint(int32 Index, const FVector& TorqueNm);
 	FVector DriveLeg(int32 Side, const FVector& PressureM, const FVector& WantedN, const FQuat& FootRotation, bool bApply, float DeltaSeconds);
 	FVector SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acceleration, float DeltaSeconds);
+
+	// Blocking, in AthleteBlock.cpp.
+	bool WantsToBlock(const FSense& Body) const;
+	void StartBlock(const FSense& Body);
+	void Block(const FSense& Body, float DeltaSeconds);
+	/** How far a push on the body shifts its balance, m. Felt from what the legs did and what came of it. */
+	FVector2D FeelLoad(const FSense& Body, float DeltaSeconds);
+	/** The speed he plans his steps for, m/s. */
+	FVector2D BlockSpeed(const AAthlete* Other, float DeltaSeconds);
+	FVector2D ChooseBlockStep(const FSense& Body, const FVector2D& Speed, int32 Swing, double SecondsLeft, double& Miss) const;
+	void StartBlockStep(const FSense& Body, const FVector2D& Speed);
+	void PoseBlock(const FSense& Body, const FVector2D& Speed, float DeltaSeconds);
+	void BlockArm(int32 Side, float DeltaSeconds);
+	/** Presses with a hand: the shoulder and elbow hold against what it pushes, no harder than they can. Hold pose is how firmly the arm also keeps its shape. */
+	void PushArm(int32 Side, const FVector& Hand, const FVector& ElbowSide, const FVector& ForceN, double HoldPose, float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPrimitiveComponent>> Parts;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPhysicsConstraintComponent>> Joints;
@@ -260,4 +278,16 @@ private:
 	FVector2D Placing = FVector2D::ZeroVector; // acceleration to put the next foot down for, m/s^2
 	FVector2D RunLean = FVector2D::ZeroVector;
 	float RideHeight = 1.f; // of the pelvis, m
+
+	// Blocking.
+	bool bBlocking = false;
+	int32 LastSwing = 0;
+	FVector2D Pace = FVector2D::ZeroVector; // see BlockSpeed
+	FVector2D Leaning = FVector2D::ZeroVector; // see FeelLoad
+	FVector2D WasMoving = FVector2D::ZeroVector;
+	FVector2D WasAt = FVector2D::ZeroVector;
+	FVector2D Pressing = FVector2D::ZeroVector; // where on the ground, m
+	double PressingN = 0;
+	/** How hard both hands together push: what his stance can carry just now, N. */
+	double HandsN = 0;
 };

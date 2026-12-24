@@ -435,6 +435,10 @@ void AAthlete::PoseArms(float DeltaSeconds)
 			AimJoint(Forearms[Side], -30, 0, Strength);
 			AimJoint(Hands[Side], FQuat::Identity);
 		}
+		else if (bBlocking)
+		{
+			BlockArm(Side, DeltaSeconds);
+		}
 		else if (Meeting)
 		{
 			MeetContact(Side, *Meeting);
