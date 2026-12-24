@@ -6,152 +6,87 @@
 #include "Balance.h"
 #include "SimUnits.h"
 #include "Components/PrimitiveComponent.h"
-#include "HAL/IConsoleManager.h"
 
 using namespace BodyPlan;
 using namespace AthleteParts;
 
 namespace
 {
-	struct FTune
-	{
-		TAutoConsoleVariable<float> Value;
-		FTune(const TCHAR* Name, float Start) : Value(Name, Start, TEXT("")) {}
-		operator double() const { return Value.GetValueOnGameThread(); }
-	};
-	FTune StepLasts_{TEXT("lev.b.StepLasts"), 0.2f};
-#define StepLasts double(StepLasts_)
-	FTune BaseM_{TEXT("lev.b.BaseM"), 0.42f};
-#define BaseM double(BaseM_)
-	FTune DriveMps_{TEXT("lev.b.DriveMps"), 1.8f};
-#define DriveMps double(DriveMps_)
-	FTune PushMps_{TEXT("lev.b.PushMps"), 0.7f};
-#define PushMps double(PushMps_)
-	FTune CentreRate_{TEXT("lev.b.CentreRate"), 4.f};
-#define CentreRate double(CentreRate_)
-	FTune SideLoad_{TEXT("lev.b.SideLoad"), 0.5f};
-#define SideLoad double(SideLoad_)
-	FTune LoadSeconds_{TEXT("lev.b.LoadSeconds"), 0.1f};
-#define LoadSeconds double(LoadSeconds_)
-
-	// Hands
-	FTune FrameN_{TEXT("lev.b.FrameN"), 50.f};
-#define FrameN double(FrameN_)
-	FTune DriveN_{TEXT("lev.b.DriveN"), 260.f};
-#define DriveN double(DriveN_)
-	FTune SquareGain_{TEXT("lev.b.SquareGain"), 2.f};
-#define SquareGain double(SquareGain_)
-	FTune ShortM_{TEXT("lev.b.ShortM"), 0.38f};
-#define ShortM double(ShortM_)
-	FTune ArmNPerM_{TEXT("lev.b.ArmNPerM"), 800.f};
-#define ArmNPerM double(ArmNPerM_)
-	FTune CarryShare_{TEXT("lev.b.CarryShare"), 0.7f};
-#define CarryShare double(CarryShare_)
-	FTune LeanInM_{TEXT("lev.b.LeanInM"), 0.06f};
-#define LeanInM double(LeanInM_)
-	FTune BesideM_{TEXT("lev.b.BesideM"), 0.18f};
-#define BesideM double(BesideM_)
-	FTune LiftShare_{TEXT("lev.b.LiftShare"), 0.25f};
-#define LiftShare double(LiftShare_)
-	FTune ArmPose_{TEXT("lev.b.ArmPose"), 0.6f};
-#define ArmPose double(ArmPose_)
-	FTune ArmDamping_{TEXT("lev.b.ArmDamping"), 0.05f};
-#define ArmDamping double(ArmDamping_)
-	FTune InsideM_{TEXT("lev.b.InsideM"), 0.09f};
-#define InsideM double(InsideM_)
-	FTune PlateLowM_{TEXT("lev.b.PlateLowM"), 0.03f};
-#define PlateLowM double(PlateLowM_)
-	FTune ArmReachM_{TEXT("lev.b.ArmReachM"), 0.62f};
-#define ArmReachM double(ArmReachM_)
-	FTune Palm_{TEXT("lev.b.Palm"), 35.f};
-#define Palm double(Palm_)
-	FTune WristDeg_{TEXT("lev.b.WristDeg"), -45.f};
-#define WristDeg double(WristDeg_)
-
-	FTune ClearM_{TEXT("lev.b.ClearM"), 0.07f};
-#define ClearM double(ClearM_)
-	FTune LeanDeg0_{TEXT("lev.b.LeanDeg0"), 14.f};
-#define LeanDeg0 double(LeanDeg0_)
-
 	// When
-	FTune SquareUpM_{TEXT("lev.b.SquareUpM"), 2.5f};
-#define SquareUpM double(SquareUpM_)       // someone nearer than this is worth squaring up to
-	FTune ShuffleMps_{TEXT("lev.b.ShuffleMps"), 2.4f};
-#define ShuffleMps double(ShuffleMps_)      // faster than this he runs on: short steps cannot catch it
-	FTune TurnRate_{TEXT("lev.b.TurnRate"), 5.f};
-#define TurnRate double(TurnRate_)          // rad/s
-	FTune HeadingLead_{TEXT("lev.b.HeadingLead"), 0.5f};
-#define HeadingLead double(HeadingLead_)     // of the heading over the hips, rad
+	constexpr double SquareUpM = 2.5;   // someone nearer than this is worth squaring up to
+	constexpr double ShuffleMps = 2.4;  // faster than this he runs on: short steps cannot catch it
+	constexpr double TurnRate = 5;      // rad/s
+	constexpr double HeadingLead = 0.5; // of the heading over the hips, rad
 
 	// Stance
-	FTune StandHipM_{TEXT("lev.b.StandHipM"), 0.94f};
-#define StandHipM double(StandHipM_)      // height of the pelvis
-	FTune LowHipM_{TEXT("lev.b.LowHipM"), 0.84f};
-#define LowHipM double(LowHipM_)        // with the pads all the way down
-	FTune LowLeanDeg_{TEXT("lev.b.LowLeanDeg"), 16.f};
-#define LowLeanDeg double(LowLeanDeg_)       // more, with the pads all the way down
-	FTune SinkRate_{TEXT("lev.b.SinkRate"), 6.f};
-#define SinkRate double(SinkRate_)          // per second
+	constexpr double StandHipM = 0.94;  // height of the pelvis
+	constexpr double LowHipM = 0.84;    // with the pads all the way down
+	constexpr double StandLeanDeg = 14; // of the trunk
+	constexpr double LowLeanDeg = 16;   // more, with the pads all the way down
+	constexpr double SinkRate = 6;      // per second
+	constexpr double BackGain = 1.4;    // how much harder the trunk works against being folded, degrees for a degree
 
 	// Steps
-	FTune ForwardMps_{TEXT("lev.b.ForwardMps"), 1.6f};
-#define ForwardMps double(ForwardMps_)
-	FTune SideMps_{TEXT("lev.b.SideMps"), 1.7f};
-#define SideMps double(SideMps_)
-	FTune BackMps_{TEXT("lev.b.BackMps"), 1.5f};
-#define BackMps double(BackMps_)
-	FTune PaceRate_{TEXT("lev.b.PaceRate"), 8.f};
-#define PaceRate double(PaceRate_)
-	FTune DoubleSeconds_{TEXT("lev.b.DoubleSeconds"), 0.06f};
-#define DoubleSeconds double(DoubleSeconds_)  // both feet down between two steps
-	FTune NarrowestM_{TEXT("lev.b.NarrowestM"), 0.24f};
-#define NarrowestM double(NarrowestM_)     // between the feet, so that they never cross
-	FTune WidestM_{TEXT("lev.b.WidestM"), 0.85f};
-#define WidestM double(WidestM_)
-	FTune LegM_{TEXT("lev.b.LegM"), 0.865f};
-#define LegM double(LegM_)          // hip to ankle, a little bent
-	FTune FootShare_{TEXT("lev.b.FootShare"), 0.85f};
-#define FootShare double(FootShare_)      // how much of the standing foot's help to count on when planning a landing
-	FTune StepAhead_{TEXT("lev.b.StepAhead"), 0.12f};
-#define StepAhead double(StepAhead_)      // the body steps once its balance is this far off the line between its feet, m
-	FTune StepAside_{TEXT("lev.b.StepAside"), 0.05f};
-#define StepAside double(StepAside_)
-	FTune OddStance_{TEXT("lev.b.OddStance"), 0.16f};
-#define OddStance double(OddStance_)
+	constexpr double StepLasts = 0.2;      // s
+	constexpr double DoubleSeconds = 0.06; // both feet down between two steps
+	constexpr double BaseM = 0.42;         // between the feet
+	constexpr double NarrowestM = 0.24;    // so that they do not cross
+	constexpr double WidestM = 0.85;
+	constexpr double ForwardMps = 1.6;
+	constexpr double SideMps = 0.8;        // any faster and he trips over his own feet when he turns back
+	constexpr double BackMps = 1.5;
+	constexpr double DriveMps = 1.2;       // with someone in front of him
+	constexpr double PushMps = 0.7;        // faster than the other one gives way. That is what pushes
+	constexpr double PaceRate = 5;         // m/s in a second
+	constexpr double SidePaceRate = 3.5;   // a foot no further out than this can push him sideways no harder
+	constexpr double FlatM = 0.3;          // how far out from the hip a foot may land. The ankle rolls only 15 degrees
+	constexpr double CentreRate = 4;       // how fast he moves back in front of the man he drives, per second
+	constexpr double LegM = 0.865;         // hip to ankle, a little bent
+	constexpr double ClearM = 0.07;        // how high a foot is lifted
+	constexpr double FootShare = 0.85;     // how much of the standing foot's help to count on when planning a landing
+	constexpr double StepAhead = 0.12;     // the body steps once its balance is this far off the line between its feet, m
+	constexpr double StepAside = 0.05;
+	constexpr double OddStance = 0.16;     // further than this from a good base he puts his feet right, m
+	constexpr double SwingDamping = 0.02;  // s
 
 	// Pushing on the ground
-	FTune PressureGain_{TEXT("lev.b.PressureGain"), 0.8f};
-#define PressureGain double(PressureGain_)
-	FTune HeightRate_{TEXT("lev.b.HeightRate"), 10.f};
-#define HeightRate double(HeightRate_)
-	FTune TrunkRate_{TEXT("lev.b.TrunkRate"), 9.f};
-#define TrunkRate double(TrunkRate_)
-	FTune TrunkInertia_{TEXT("lev.b.TrunkInertia"), 12.f};
-#define TrunkInertia double(TrunkInertia_)
-	FTune HeelFrom_{TEXT("lev.b.HeelFrom"), 0.22f};
-#define HeelFrom double(HeelFrom_)
-	FTune FootTwistNm_{TEXT("lev.b.FootTwistNm"), 20.f};
-#define FootTwistNm double(FootTwistNm_)
-	FTune CoupleN_{TEXT("lev.b.CoupleN"), 150.f};
-#define CoupleN double(CoupleN_)
-	FTune TurnInertia_{TEXT("lev.b.TurnInertia"), 5.f};
-#define TurnInertia double(TurnInertia_)
-	FTune TurnNmMost_{TEXT("lev.b.TurnNmMost"), 100.f};
-#define TurnNmMost double(TurnNmMost_)
-	FTune ToeReach_{TEXT("lev.b.ToeReach"), 0.13f};
-#define ToeReach double(ToeReach_)       // how far the pressure under a foot can move from its middle, m
-	FTune HeelReach_{TEXT("lev.b.HeelReach"), 0.10f};
-#define HeelReach double(HeelReach_)
-	FTune EdgeReach_{TEXT("lev.b.EdgeReach"), 0.03f};
-#define EdgeReach double(EdgeReach_)
-	FTune PoseShare_{TEXT("lev.b.PoseShare"), 0.1f};
-#define PoseShare double(PoseShare_)
-	FTune SwingDamping_{TEXT("lev.b.SwingDamping"), 0.02f};
-#define SwingDamping double(SwingDamping_)
-	FTune GripUse_{TEXT("lev.b.GripUse"), 0.8f};
-#define GripUse double(GripUse_)         // of how hard he presses down, how hard he may push along the ground
-	FTune LoadShare_{TEXT("lev.b.LoadShare"), 0.85f};
-#define LoadShare double(LoadShare_)
+	constexpr double PressureGain = 0.8;
+	constexpr double HeightRate = 10;    // per second
+	constexpr double TrunkRate = 9;      // per second
+	constexpr double TrunkInertia = 12;  // kg m2
+	constexpr double TurnInertia = 5;    // kg m2
+	constexpr double TurnNmMost = 100;
+	constexpr double FootTwistNm = 20;   // more than this and the foot spins
+	constexpr double CoupleN = 150;      // of push back or forward to turn with
+	constexpr double ToeReach = 0.13;    // how far the pressure under a foot can move from its middle, m
+	constexpr double HeelReach = 0.1;
+	constexpr double EdgeReach = 0.03;
+	constexpr double HeelFrom = 0.22;    // with the hips this far ahead of a foot its heel comes up, m
+	constexpr double PoseShare = 0.1;    // how firmly a pushing leg also keeps its shape
+	constexpr double GripUse = 0.8;      // of how hard he presses down, how hard he may push along the ground
+
+	// Leaning on someone
+	constexpr double LoadSeconds = 0.1; // over which he feels a push
+	constexpr double SideLoad = 0.5;    // share of a push from the side that he leans against
+	constexpr double LoadShare = 0.85;  // of how far a leg reaches out behind him
+
+	// Hands
+	constexpr double FrameN = 50;       // a hand pushes at least this hard
+	constexpr double DriveN = 260;      // and at most this hard
+	constexpr double CarryShare = 0.7;  // of what his stance can hold against
+	constexpr double LeanInM = 0.06;    // further ahead of his feet when he means to drive
+	constexpr double LiftShare = 0.1;   // a little upwards
+	constexpr double SquareGain = 2;    // how much more the hand pushes that squares him up, per rad
+	constexpr double ShortM = 0.38;     // arms shorter than this push back like springs
+	constexpr double ArmNPerM = 800;
+	constexpr double ArmPose = 0.6;     // how firmly a pushing arm also keeps its shape
+	constexpr double ArmDamping = 0.05; // s
+	constexpr double InsideM = 0.09;    // from the middle of the chest plate
+	constexpr double PlateLowM = 0.03;  // below its middle
+	constexpr double BesideM = 0.18;    // a hand this far beside its place has slid off
+	constexpr double ArmReachM = 0.62;
+	constexpr double PalmDeg = 35;      // turned in
+	constexpr double WristDeg = -45;    // bent back
 
 	FVector2D Clamped(const FVector2D& Vector, double Length)
 	{
@@ -222,7 +157,7 @@ FVector2D AAthlete::BlockSpeed(const AAthlete* Other, float DeltaSeconds)
 	const double Ahead = Wish | Forward;
 	// Against someone he leans in for more speed than he gets. That is what pushes.
 	const double Gives = Other ? (Other->CentreOfMassVelocity() | Heading) * SimUnits::MPerCm : 0;
-	const double Way = Ahead < 0 ? BackMps : InTouch > 0.f ? FMath::Clamp(Gives + PushMps, 0.0, DriveMps) : ForwardMps;
+	const double Way = Ahead < 0 ? BackMps : InTouch > 0.f ? FMath::Min(FMath::Max(Gives, 0.0) + PushMps, DriveMps) : ForwardMps;
 	double Aside = (Wish | Right) * SideMps;
 	if (Other && InTouch > 0.f && Ahead > 0.3)
 	{
@@ -233,7 +168,8 @@ FVector2D AAthlete::BlockSpeed(const AAthlete* Other, float DeltaSeconds)
 		Aside = FMath::Clamp(Aside + (Beside | Right) * CentreRate, -SideMps, SideMps);
 	}
 	// Feet that stand in front of him cannot at once push him back, so he changes his mind over a step or two.
-	Pace += Clamped(Forward * Ahead * Way + Right * Aside - Pace, PaceRate * DeltaSeconds);
+	const FVector2D Change = Forward * Ahead * Way + Right * Aside - Pace;
+	Pace += Forward * FMath::Clamp(Change | Forward, -PaceRate * DeltaSeconds, PaceRate * DeltaSeconds) + Right * FMath::Clamp(Change | Right, -SidePaceRate * DeltaSeconds, SidePaceRate * DeltaSeconds);
 	return Pace;
 }
 
@@ -261,13 +197,16 @@ FVector2D AAthlete::ChooseBlockStep(const FSense& Body, const FVector2D& Speed, 
 		+ FVector2D(Body.Pelvis) - FVector2D(Body.Mass) + Right * (0.1 * Outward[Swing]) + Forward * 0.05;
 	const double Drop = Body.Pelvis.Z - Body.Ground - 0.12;
 	Place = HipThen + Clamped(Place - HipThen, FMath::Sqrt(FMath::Max(0.04, LegM * LegM - Drop * Drop)));
+	// An ankle rolls only so far. With the foot much further out than that it stands on its edge and spins.
+	const double Out = ((Place - HipThen) | Right) * Outward[Swing];
+	Place -= Right * Outward[Swing] * FMath::Max(0.0, Out - FlatM);
 	Miss = FVector2D::Distance(Place, Wanted);
 	return Place;
 }
 
 void AAthlete::StartBlockStep(const FSense& Body, const FVector2D& Speed)
 {
-	StepSeconds = StepLasts;
+	StepSeconds = static_cast<float>(StepLasts);
 	double Best = TNumericLimits<double>::Max();
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
@@ -346,7 +285,7 @@ void AAthlete::PoseBlock(const FSense& Body, const FVector2D& Speed, float Delta
 	const double Hips = FMath::Lerp(StandHipM, LowHipM, Low);
 	Crouch = FMath::FInterpTo(Crouch, static_cast<float>(Plan[Pelvis].Centre.Z - Hips), DeltaSeconds, SinkRate);
 	Lowered = Plan[Pelvis].Centre.Z - Hips;
-	const double LeanDeg = LeanDeg0 + LowLeanDeg * Low;
+	const double LeanDeg = StandLeanDeg + LowLeanDeg * Low;
 
 	const FQuat PelvisAim = FRotationMatrix::MakeFromXZ(Heading, FVector::UpVector).ToQuat() * FQuat(FVector::RightVector, FMath::DegreesToRadians(LeanDeg * 0.5));
 	const FQuat PelvisNow = Parts[Pelvis]->GetComponentQuat();
@@ -438,8 +377,12 @@ void AAthlete::PoseBlock(const FSense& Body, const FVector2D& Speed, float Delta
 		const FVector Hip = Body.Pelvis + PelvisNow.RotateVector(HipOffset) + Body.Velocity * SwingDamping;
 		AimLeg(Side, PelvisNow, Hip, FVector(Across, AnkleHeight + Lift), FlatFoot());
 	}
-	AimJoint(Abdomen, LeanDeg * 0.3, 0);
-	AimJoint(Chest, LeanDeg * 0.2, 0);
+	// He keeps his back firm: the more a push folds him forward, the harder the trunk works against it.
+	const FVector Spine = Parts[Chest]->GetUpVector();
+	const double Folded = FMath::RadiansToDegrees(FMath::Atan2(Spine | Heading, Spine.Z)) - LeanDeg;
+	const double Hold = FMath::Clamp(Folded * BackGain, -40.0, 40.0);
+	AimJoint(Abdomen, LeanDeg * 0.3 - Hold, 0);
+	AimJoint(Chest, LeanDeg * 0.2 - Hold, 0);
 	AimJoint(Head, -LeanDeg, 0);
 }
 
@@ -450,7 +393,7 @@ void AAthlete::PushArm(int32 Side, const FVector& Hand, const FVector& ElbowSide
 	const FSegmentPlan& Lower = Plan[Forearms[Side]];
 	const ArmReach::FArmPose Arm = ArmReach::SolveArm(Shoulder(Side), Hand, ElbowSide, Upper.Joint.Z - Lower.Joint.Z, Lower.Joint.Z - Plan[Hands[Side]].Centre.Z);
 	const ESegment Chain[2] = {UpperArms[Side], Forearms[Side]};
-	const FQuat Poses[2] = {Parts[Chest]->GetComponentQuat().Inverse() * Arm.UpperArm, Arm.UpperArm.Inverse() * Arm.Forearm * FQuat(FVector::UpVector, FMath::DegreesToRadians(Palm * Outward[Side]))};
+	const FQuat Poses[2] = {Parts[Chest]->GetComponentQuat().Inverse() * Arm.UpperArm, Arm.UpperArm.Inverse() * Arm.Forearm * FQuat(FVector::UpVector, FMath::DegreesToRadians(PalmDeg * Outward[Side]))};
 	const FVector Pressed = Parts[Hands[Side]]->GetComponentLocation() * SimUnits::MPerCm;
 	for (int32 Link = 0; Link < 2; ++Link)
 	{
@@ -502,6 +445,8 @@ void AAthlete::BlockArm(int32 Side, float DeltaSeconds)
 	const double Round = FMath::FindDeltaAngleRadians(Trunk.GetRotation().GetForwardVector().HeadingAngle(), Heading.HeadingAngle()) * Outward[Side];
 	// Arms that are pressed together push back harder, like springs.
 	const double Bent = FMath::Clamp(ShortM - FVector::DotProduct(Plate - From, Seen.Forward), 0.0, 0.2) * ArmNPerM;
-	const FVector ForceN = (Seen.Forward + FVector(0, 0, LiftShare)) * ((HandsN * 0.5 * FMath::Clamp(1 + SquareGain * Round, 0.2, 1.8) + Bent) * On);
+	// An arm that straightens pushes along itself. From below that lifts the other one off his feet, from above it only leans on him.
+	const FVector Straight = FVector::VectorPlaneProject(Plate - From, Seen.Right).GetSafeNormal(UE_SMALL_NUMBER, Seen.Forward);
+	const FVector ForceN = (Straight + FVector(0, 0, LiftShare)) * ((HandsN * 0.5 * FMath::Clamp(1 + SquareGain * Round, 0.2, 1.8) + Bent) * On);
 	PushArm(Side, Plate, Seen.Right * Outward[Side] * 0.35 - Seen.Up, ForceN, FMath::Lerp(1.0, ArmPose, On), DeltaSeconds);
 }

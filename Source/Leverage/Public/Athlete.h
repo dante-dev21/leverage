@@ -19,7 +19,7 @@ class UPrimitiveComponent;
  * Standing, stepping and falling, nothing holds the body up except its own legs pushing on the ground. When its weight is about
  * to leave its feet, it swings a leg to where it can catch itself. On the run it still needs a limited push and turn on its trunk
  * that do not come from its legs: see "The help" in docs/PHYSICS.md. There is none of it while two athletes touch.
- * The code is in five files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthleteArms.cpp and AthleteLook.cpp.
+ * The code is in six files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthleteArms.cpp, AthleteBlock.cpp and AthleteLook.cpp.
  */
 UCLASS()
 class LEVERAGE_API AAthlete : public APawn

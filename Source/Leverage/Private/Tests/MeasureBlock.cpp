@@ -10,12 +10,16 @@ using namespace BodyPlan;
 
 namespace
 {
-	/** The first one blocks. The other one stands there, blocks back, or goes for the spot behind him. Metres along the way the blocker faces. */
+	/**
+	 * The first one blocks and drives. The other one stands there, holds against it (push) or drives back (drive).
+	 * In free the first one moves right, left, forward and back with nobody near, and in side right, left and right again.
+	 * Metres along the way the blocker faces.
+	 */
 	void MeasureBlock(const TArray<FString>& Args)
 	{
 		if (Args.Num() < 2)
 		{
-			UE_LOG(LogTemp, Display, TEXT("lev.MeasureBlock <stand|push|drive|free|away|side> <frames per second> [starts] [blocker's pads] [other's pads] [file without extension] [quit]"));
+			UE_LOG(LogTemp, Display, TEXT("lev.MeasureBlock <stand|push|drive|free|side> <frames per second> [starts] [blocker's pads] [other's pads] [file without extension] [quit]"));
 			return;
 		}
 		const FString What = Args[0];
@@ -30,7 +34,8 @@ namespace
 		for (int32 Start = 0; Start < Starts; ++Start)
 		{
 			TArray<FString> Lines[2];
-			FPairField Pair(What == TEXT("free") ? 2.2 : 1.05, File.IsEmpty() ? 40 + Start * 53.f : 0, Rate);
+			const bool bAlone = What == TEXT("free") || What == TEXT("side");
+			FPairField Pair(bAlone ? 2.2 : 1.05, File.IsEmpty() ? 40 + Start * 53.f : 0, Rate);
 			AAthlete* Who[2] = {Pair.Tackler, Pair.Runner};
 			const FVector Ahead = Pair.Direction(0);
 			auto Along = [&](const AAthlete* One) { return FVector::DotProduct(One->CentreOfMass() - FVector(300, -200, 0), Ahead) * SimUnits::MPerCm; };
@@ -64,14 +69,15 @@ namespace
 			Who[0]->Intent.bBlock = true;
 			Who[0]->Intent.PadLevel = Mine;
 			Who[1]->Intent.PadLevel = Theirs;
-			if (What == TEXT("free"))
+			if (bAlone)
 			{
 				Pair.Run(1);
-				for (const double Way : {90.0, -90.0, 0.0, 180.0})
+				const TArray<double> Ways = What == TEXT("free") ? TArray<double>{90, -90, 0, 180} : TArray<double>{90, -90, 90};
+				for (const double Way : Ways)
 				{
 					Who[0]->Intent.Move = Pair.Direction(Way);
 					const FVector From = Who[0]->CentreOfMass();
-					Pair.Run(1);
+					Pair.Run(What == TEXT("free") ? 1 : 1.8);
 					UE_LOG(LogTemp, Display, TEXT("BLOCK went %.2f m towards %.0f"), FVector::DotProduct(Who[0]->CentreOfMass() - From, Pair.Direction(Way)) / 100, Way);
 				}
 				Who[0]->Intent.Move = FVector::ZeroVector;
