@@ -152,7 +152,7 @@ double AAthlete::StrengthNm(int32 Index, bool bBending) const
 	return (bBending ? Segment.BendNm : Segment.UnbendNm) * FMath::Max(0.f, CVarMuscle.GetValueOnGameThread());
 }
 
-void AAthlete::AimJoint(int32 Index, const FQuat& Relative, double Activation, double Damping, double Tension)
+void AAthlete::AimJoint(int32 Index, const FQuat& Relative, double Activation, double Damping, double Tension, double UsedNm)
 {
 	const FSegmentPlan& Segment = Segments()[Index];
 	const double Middle = (Segment.BendMaxDeg + Segment.BendMinDeg) * 0.5;
@@ -181,7 +181,7 @@ void AAthlete::AimJoint(int32 Index, const FQuat& Relative, double Activation, d
 	UPhysicsConstraintComponent* Joint = Joints[Index];
 	Joint->ConstraintInstance.SetAngularOrientationTarget(Target);
 	const double Stiffness = Segment.StiffnessNm * Tension * Scale / ChaosDriveScale;
-	Joint->SetAngularDriveParams(Stiffness, Stiffness * Damping, (Pull < 0 ? Segment.UnbendNm : Segment.BendNm) * Scale);
+	Joint->SetAngularDriveParams(Stiffness, Stiffness * Damping, FMath::Max(0.0, (Pull < 0 ? Segment.UnbendNm : Segment.BendNm) * Scale - UsedNm * SimUnits::UETorquePerNm));
 }
 
 void AAthlete::AimJoint(int32 Index, double BendDeg, double SideDeg, double Activation)

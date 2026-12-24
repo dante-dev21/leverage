@@ -139,7 +139,7 @@ namespace
 		const FVector Way = Drill.Place() - From;
 		const double Off = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Way.GetSafeNormal() | Drill.Direction(0), -1.0, 1.0)));
 		const double T = FMath::Max(Drill.Noted, 0.001);
-		Out = Drill.Athlete->IsUp()
+		Out = !Drill.Athlete->HasFallen()
 			? FString::Printf(TEXT("%.1f m/s, 4 m/s after %.1f s, %.0f deg off, %.1f steps/s, skates %.2f m/s, airborne %.0f%%, lean %.0f deg, bobs %.0f cm, knee %.0f deg, help %.2f"),
 				Drill.SpeedSum / T, To4, Off, Drill.Contacts / T, Drill.Skate / FMath::Max(Drill.SkateTime, 0.001), 100 * Drill.Air / T, Drill.Lean / T, (Drill.High - Drill.Low) * 100, Drill.Knee, Drill.Help / T)
 			: FString(TEXT("FELL"));
@@ -150,12 +150,12 @@ namespace
 	{
 		FRandomStream Random(Seed);
 		FDrill Drill(Rate, Random.FRandRange(-180.f, 180.f), 1.f);
-		while (Drill.Clock < 11 && Drill.Athlete->IsUp())
+		while (Drill.Clock < 11 && !Drill.Athlete->HasFallen())
 		{
 			Drill.Go(Random.FRandRange(-90.f, 90.f), Random.FRand() < 0.15f ? 0 : 1);
 			Drill.Run(Random.FRandRange(0.3f, 1.2f));
 		}
-		return Drill.Athlete->IsUp() ? -1 : Drill.Clock - 1;
+		return !Drill.Athlete->HasFallen() ? -1 : Drill.Clock - 1;
 	}
 
 	void MeasureWeave(const TArray<FString>& Args)
@@ -195,9 +195,9 @@ namespace
 				const double Before = Drill.Velocity().Size();
 				Drill.Go(Turn);
 				Drill.Run(3);
-				LowFell += !Drill.Athlete->IsUp();
+				LowFell += Drill.Athlete->HasFallen();
 				++LowTotal;
-				Results.Add(Drill.Athlete->IsUp() ? FString::Printf(TEXT("%.1f m/s, hips %.0f"), Before, Hips) : FString(TEXT("FELL")));
+				Results.Add(!Drill.Athlete->HasFallen() ? FString::Printf(TEXT("%.1f m/s, hips %.0f"), Before, Hips) : FString(TEXT("FELL")));
 			}
 			Say(FString::Printf(TEXT("%.0f fps low, cut %.0f deg: %s"), Rate, Turn, *Join(Results)));
 		}
@@ -220,7 +220,7 @@ namespace
 			}
 			return;
 		}
-		auto Tally = [&](const FDrill& Drill) { ++Total; Fell += !Drill.Athlete->IsUp(); return Drill.Athlete->IsUp(); };
+		auto Tally = [&](const FDrill& Drill) { ++Total; Fell += Drill.Athlete->HasFallen(); return !Drill.Athlete->HasFallen(); };
 
 		for (const double Effort : {1.0, 0.5})
 		{
@@ -290,7 +290,7 @@ namespace
 					Drill.Run(2.5);
 					Drill.Athlete->Shove(Drill.Direction(Side), ImpulseNs);
 					Drill.Run(2.5);
-					const bool bUp = Drill.Athlete->IsUp();
+					const bool bUp = !Drill.Athlete->HasFallen();
 					if (ImpulseNs < 200)
 					{
 						Tally(Drill);
@@ -382,7 +382,7 @@ namespace
 					Reached(3, ((Drill.Velocity() - Was) | Way) > 0.9 * Change.Size());
 					++Frame;
 				});
-				Fell[Key] += !Drill.Athlete->IsUp();
+				Fell[Key] += Drill.Athlete->HasFallen();
 				TArray<double>* Lists[4] = {&Look[Key], &Moved[Key], &Half[Key], &Most[Key]};
 				for (int32 What = 0; What < 4; ++What)
 				{

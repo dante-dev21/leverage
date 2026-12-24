@@ -239,7 +239,8 @@ void AAthlete::Think(float DeltaSeconds)
 	const bool bTipped = Parts[Pelvis]->GetUpVector().Z < 0.5 || Body.Pelvis.Z - Body.Ground < Collapsed;
 	if (bUp && bTipped)
 	{
-		bUp = false; // getting back up comes in a later step
+		bUp = false;
+		bFallen = true;
 		bFellForward = FVector::DotProduct(Body.Velocity, Heading) > 0;
 		SwingSide = INDEX_NONE;
 		GatherSide = INDEX_NONE;
@@ -250,7 +251,7 @@ void AAthlete::Think(float DeltaSeconds)
 	}
 	if (!bUp)
 	{
-		PoseFall(DeltaSeconds);
+		PoseFall(Body, DeltaSeconds);
 		return;
 	}
 	if (WantsToRun(Body) && !bRunning)
@@ -413,21 +414,4 @@ void AAthlete::PoseUpright(const FSense& Body, float DeltaSeconds)
 	AimJoint(Abdomen, LowBendDeg * 0.5 * Low, 0);
 	AimJoint(Chest, LowBendDeg * 0.5 * Low, 0);
 	LookAround(DeltaSeconds, -LowBendDeg * 0.5 * Low);
-}
-
-void AAthlete::PoseFall(float DeltaSeconds)
-{
-	// Fold up and tuck the chin. Go limp once down.
-	FallTime += DeltaSeconds;
-	const bool bDown = FallTime > LimpAfterSeconds;
-	const double Legs = bDown ? 0.05 : 0.25;
-	for (int32 Side = 0; Side < 2; ++Side)
-	{
-		AimJoint(Thighs[Side], bDown ? -10 : -50, 0, Legs);
-		AimJoint(Shanks[Side], bDown ? 15 : 60, 0, Legs);
-		AimJoint(Feet[Side], 10, 0, Legs);
-	}
-	AimJoint(Abdomen, bFellForward ? 0 : 25, 0, Legs);
-	AimJoint(Chest, bFellForward ? 0 : 15, 0, Legs);
-	AimJoint(Head, bFellForward ? -25 : 35, 0, bDown ? 0.05 : 1.0);
 }
