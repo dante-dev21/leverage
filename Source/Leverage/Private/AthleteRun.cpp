@@ -25,6 +25,7 @@ namespace
 	constexpr double SpeedUpMps = 3;        // still to go, when speeding up counts in full
 	constexpr double CutFromMps = 1;        // off to the side or too fast, when it starts to count as turning or braking
 	constexpr double CutFullMps = 3;        // and when it counts in full
+	constexpr double CarefulSeconds = 0.02; // with longer frames he takes more care, both starting and cutting
 	constexpr double TurnRate = 6;          // of the heading, rad/s
 	constexpr double HeadingLead = 0.5;     // of the heading over the hips, rad
 	constexpr double SideOnDeg = 80;        // between facing and moving
@@ -195,13 +196,17 @@ FVector2D AAthlete::WantedVelocity() const
 	return Effort > 0.1 ? FVector2D(Intent.Move).GetSafeNormal() * FMath::Min<double>(Profile.TopSpeedMps, LegSpeedMps) * FMath::Pow(Effort, 0.75) * FMath::Lerp(1.0, LowSpeed, static_cast<double>(Intent.PadLevel)) : FVector2D::ZeroVector;
 }
 
-void AAthlete::Judge(const FVector2D& Velocity)
+void AAthlete::Judge(const FVector2D& Velocity, float DeltaSeconds)
 {
 	const FVector2D Missing = WantedVelocity() - Velocity;
 	const double Ahead = Velocity.Size() < 0.5 ? Missing.Size() : FMath::Max(0.0, Missing | Velocity.GetSafeNormal());
 	const double Off = FMath::Sqrt(FMath::Max(0.0, Missing.SizeSquared() - Ahead * Ahead));
 	Cutting = FMath::GetMappedRangeValueClamped(FVector2D(CutFromMps, CutFullMps), FVector2D(0, 1), Off);
 	SpeedingUp = FMath::Min(1.0, Ahead / SpeedUpMps) * (1 - Cutting);
+	// Someone who thinks less often is late to catch himself, so he starts and cuts with more care.
+	const double Care = FMath::Min(1.0, CarefulSeconds / DeltaSeconds);
+	Cutting *= Care;
+	SpeedingUp *= Care;
 }
 
 FVector2D AAthlete::WantedAcceleration(const FVector2D& Velocity) const
@@ -377,7 +382,7 @@ void AAthlete::Run(const FSense& Body, float DeltaSeconds)
 		// Physics tells of a landing foot a frame late, when it may have slid on already.
 		Tread(Feet[Side], Body.Ground * SimUnits::CmPerM);
 	}
-	Judge(Velocity);
+	Judge(Velocity, DeltaSeconds);
 	TurnHeading(Velocity, DeltaSeconds);
 	const FVector2D Acceleration = WantedAcceleration(Velocity);
 	Stride(Body, Acceleration, DeltaSeconds);
