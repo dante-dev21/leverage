@@ -154,12 +154,12 @@ namespace
 	constexpr double HelpTiltNm = 500;      // against tipping
 	constexpr double HelpTurnNm = 200;
 	// Quick feet, lev.Push: a second push from nowhere, off unless the player turns it on. See docs/PHYSICS.md.
-	constexpr double QuickPushN = 425;      // at most, on 100 kg, the same for both players
+	constexpr double QuickPushN = 450;      // at most, on 100 kg, the same for both players
 	constexpr double PushToShare = 0.8;     // of the speed he wants, that it helps him to. His legs alone bring him further than that
 	constexpr double PushFromMps = 0.5;     // still to change, when it begins
 	constexpr double PushFullMps = 1.5;     // and when all of it is there
 	constexpr double PushRampSeconds = 0.03; // to come and to go
-	constexpr double PushSparesLegs = 0.15; // of the push, that the legs do less. Legs that do all they can as well make him fall
+	constexpr double PushSparesLegs = 0.3;  // of the push, that the legs do less. Legs that do all they can as well make him fall
 	constexpr double PushStanceShare = 1;   // of the next step on the ground, that the foot is placed for the push
 	constexpr double TouchM = 1;            // from middle to middle, when arms begin to reach
 	constexpr double PushFadeSeconds = 0.15; // before he could touch someone
