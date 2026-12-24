@@ -1,4 +1,5 @@
 #include "Athlete.h"
+#include "AthletePads.h"
 #include "Football.h"
 #include "SimUnits.h"
 #include "Components/BoxComponent.h"
@@ -118,6 +119,7 @@ void AAthlete::BeginPlay()
 		ConnectJoint(Index);
 	}
 	PlantFeet();
+	Padding = Pads::PutOn(*this);
 }
 
 void AAthlete::ConnectJoint(int32 Index)
