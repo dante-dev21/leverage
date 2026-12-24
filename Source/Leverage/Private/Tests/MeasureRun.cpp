@@ -308,6 +308,114 @@ namespace
 		}
 	}
 
+	/** One number out of several starts: the middle one, and the fastest and slowest. Milliseconds. */
+	FString Spread(TArray<double> Seconds, int32 Of)
+	{
+		if (Seconds.IsEmpty())
+		{
+			return TEXT("never");
+		}
+		Seconds.Sort();
+		const FString Missing = Seconds.Num() < Of ? FString::Printf(TEXT(", %d never"), Of - Seconds.Num()) : FString();
+		return FString::Printf(TEXT("%.0f (%.0f to %.0f%s)"), Seconds[Seconds.Num() / 2] * 1000, Seconds[0] * 1000, Seconds.Last() * 1000, *Missing);
+	}
+
+	/**
+	 * How soon the body answers a key. The same run is done twice, once without the key, and the two are compared, so that the sway of the stride does not count.
+	 * The key comes at eight different moments of the stride.
+	 */
+	void MeasureAnswer(const TArray<FString>& Args)
+	{
+		const float Rate = Args.Num() > 0 ? FMath::Max(5.f, FCString::Atof(*Args[0])) : 60.f;
+		constexpr int32 Moments = 8;
+		{
+			FDrill WarmUp(Rate, 0, 0.5f); // the first world of a session runs a little differently
+		}
+		struct FKey { const TCHAR* Name; double Turn; double Effort; };
+		const FKey Keys[] = {{TEXT("cut 45"), 45, 1}, {TEXT("cut 90"), 90, 1}, {TEXT("turn back"), 180, 1}, {TEXT("stop"), 0, 0}};
+		TArray<double> Look[4], Moved[4], Half[4], Most[4];
+		int32 Fell[4] = {0, 0, 0, 0};
+		double Twist = 0, HeadSway = 0;
+		for (int32 Moment = 0; Moment < Moments; ++Moment)
+		{
+			constexpr double After = 3;
+			auto Yaw = [](const FDrill& Drill, ESegment Part) { return Drill.Athlete->GetPart(Part)->GetForwardVector().HeadingAngle(); };
+			auto Begin = [&](FDrill& Drill) { Drill.Go(0); Drill.Run(2.5 + Moment * 0.045); };
+			TArray<FVector> Without;
+			TArray<double> HeadWithout;
+			FVector Was;
+			{
+				FDrill Drill(Rate, 0, 1.f);
+				Begin(Drill);
+				Was = Drill.Velocity();
+				double Left = 0, Right = 0, Down = MAX_dbl, Up = -MAX_dbl;
+				Drill.Run(After, [&]
+				{
+					Without.Add(Drill.Velocity());
+					HeadWithout.Add(Yaw(Drill, Head));
+					const double Apart = FMath::FindDeltaAngleRadians(Yaw(Drill, Pelvis), Yaw(Drill, Chest));
+					Left = FMath::Min(Left, Apart);
+					Right = FMath::Max(Right, Apart);
+					const double Nod = Drill.Athlete->GetPart(Head)->GetForwardVector().Z;
+					Down = FMath::Min(Down, Nod);
+					Up = FMath::Max(Up, Nod);
+				});
+				Twist += FMath::RadiansToDegrees(Right - Left) / Moments;
+				HeadSway += FMath::RadiansToDegrees(Up - Down) / Moments;
+			}
+			for (int32 Key = 0; Key < UE_ARRAY_COUNT(Keys); ++Key)
+			{
+				FDrill Drill(Rate, 0, 1.f);
+				Begin(Drill);
+				Drill.Go(Keys[Key].Turn, Keys[Key].Effort);
+				const FVector Change = Drill.Direction(Keys[Key].Turn) * Was.Size() * Keys[Key].Effort - Was;
+				const FVector Way = Change.GetSafeNormal();
+				double At[4] = {-1, -1, -1, -1};
+				int32 Frame = 0;
+				Drill.Run(After, [&]
+				{
+					const double Clock = (Frame + 1) / Rate;
+					auto Reached = [&](int32 What, bool bNow) { if (At[What] < 0 && bNow) { At[What] = Clock; } };
+					Reached(0, FMath::Abs(FMath::FindDeltaAngleRadians(HeadWithout[Frame], Yaw(Drill, Head))) > FMath::DegreesToRadians(10.0));
+					Reached(1, ((Drill.Velocity() - Without[Frame]) | Way) > 1);
+					Reached(2, ((Drill.Velocity() - Was) | Way) > 0.5 * Change.Size());
+					Reached(3, ((Drill.Velocity() - Was) | Way) > 0.9 * Change.Size());
+					++Frame;
+				});
+				Fell[Key] += !Drill.Athlete->IsUp();
+				TArray<double>* Lists[4] = {&Look[Key], &Moved[Key], &Half[Key], &Most[Key]};
+				for (int32 What = 0; What < 4; ++What)
+				{
+					if (At[What] >= 0)
+					{
+						Lists[What]->Add(At[What]);
+					}
+				}
+			}
+		}
+		for (int32 Key = 0; Key < UE_ARRAY_COUNT(Keys); ++Key)
+		{
+			Say(FString::Printf(TEXT("%.0f fps %s: ms until the head turns %s, 1 m/s changed %s, half done %s, nearly done %s, fell %d of %d"), Rate, Keys[Key].Name,
+				Keys[Key].Effort > 0 ? *Spread(Look[Key], Moments) : TEXT("-"), *Spread(Moved[Key], Moments), *Spread(Half[Key], Moments), *Spread(Most[Key], Moments), Fell[Key], Moments));
+		}
+		TArray<double> To[3];
+		for (const FStart& Start : Starts)
+		{
+			FDrill Drill(Rate, Start.Yaw, Start.Wait);
+			Drill.Go(0);
+			const double From = Drill.Clock;
+			double At[3] = {-1, -1, -1};
+			const double Speeds[3] = {1, 2, 4};
+			Drill.Run(3, [&] { for (int32 What = 0; What < 3; ++What) { if (At[What] < 0 && (Drill.Velocity() | Drill.Direction(0)) > Speeds[What]) { At[What] = Drill.Clock - From; To[What].Add(At[What]); } } });
+		}
+		Say(FString::Printf(TEXT("%.0f fps start: ms to 1 m/s %s, 2 m/s %s, 4 m/s %s"), Rate, *Spread(To[0], UE_ARRAY_COUNT(Starts)), *Spread(To[1], UE_ARRAY_COUNT(Starts)), *Spread(To[2], UE_ARRAY_COUNT(Starts))));
+		Say(FString::Printf(TEXT("%.0f fps looks: shoulders turn %.0f deg against the hips from side to side, head nods %.0f deg"), Rate, Twist, HeadSway));
+		if (Args.Num() > 0 && Args.Last() == TEXT("quit"))
+		{
+			FPlatformMisc::RequestExit(true);
+		}
+	}
+
 	/** Writes where every body part is, 16 parts of position and rotation per line, for drawing outside Unreal. */
 	void TraceRun(const TArray<FString>& Args)
 	{
@@ -348,6 +456,7 @@ namespace
 
 	FAutoConsoleCommand MeasureCommand(TEXT("lev.MeasureRun"), TEXT("lev.MeasureRun <frames per second> [low] [quit]: puts the jointed athlete through running drills, or only those with the pads down, and logs how it does."), FConsoleCommandWithArgsDelegate::CreateStatic(&MeasureRun));
 	FAutoConsoleCommand WeaveCommand(TEXT("lev.MeasureWeave"), TEXT("lev.MeasureWeave <frames per second> <first seed> <tries> [quit]: how long it stays up while changing direction all the time."), FConsoleCommandWithArgsDelegate::CreateStatic(&MeasureWeave));
+	FAutoConsoleCommand AnswerCommand(TEXT("lev.MeasureAnswer"), TEXT("lev.MeasureAnswer <frames per second> [quit]: how soon the body answers a key, and how loose it looks."), FConsoleCommandWithArgsDelegate::CreateStatic(&MeasureAnswer));
 	FAutoConsoleCommand TraceCommand(TEXT("lev.TraceRun"), TEXT("Records a drill to a file."), FConsoleCommandWithArgsDelegate::CreateStatic(&TraceRun));
 }
 
