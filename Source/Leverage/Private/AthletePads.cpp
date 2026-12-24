@@ -10,12 +10,15 @@
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
 #include "PBDRigidsSolver.h"
 #include "Physics/Experimental/PhysScene_Chaos.h"
 #include "PhysicsProxy/SingleParticlePhysicsProxy.h"
 
 namespace
 {
+	TAutoConsoleVariable<int32> CVarPads(TEXT("lev.Pads"), 1, TEXT("Pads and flesh give a little where two athletes hit each other. 0 makes them as hard as the ground, for measuring."));
+
 	// Estimates, set so that a hit takes some tens of milliseconds.
 	constexpr double PadStiffness = 90000; // N/m
 	constexpr double PadDamping = 0.5;     // of what would keep it from bouncing at all
@@ -37,10 +40,13 @@ private:
 	virtual void OnContactModification_Internal(Chaos::FCollisionContactModifier& Contacts) override
 	{
 		const double Step = GetSolver()->GetLastDt(); // the time a callback is told is not set yet at this point
-		if (Step <= 0)
+		if (Step <= 0 || CVarPads.GetValueOnAnyThread() == 0)
 		{
 			return;
 		}
+		// The solver cuts an overlap to what it may push out in one step, and only then takes off the overlap that is asked for here. In a hard hit
+		// that would leave nothing to push. So this starts from the same cut overlap. Zero means no limit.
+		const double MostPush = static_cast<Chaos::FPBDRigidsSolver*>(GetSolver())->GetEvolution()->GetCollisionConstraints().GetSolverSettings().MaxPushOutVelocity * Step;
 		for (Chaos::FContactPairModifier& Pair : Contacts)
 		{
 			const Chaos::TVec2<Chaos::FGeometryParticleHandle*> Parts = Pair.GetParticlePair();
@@ -64,7 +70,8 @@ private:
 				const double Opening = FVector::DotProduct(Moves(*A) - Moves(*B), Pair.GetWorldNormal(Point)) * Step;
 				// An implicit step of a damped spring, which is stable however stiff it is.
 				const double Push = FMath::Max(0.0, (-Rate * Gap - Drag * Opening) / (1 + Rate + Drag));
-				Pair.ModifyTargetSeparation(FMath::Clamp<double>(Gap + Push, -MostGive, 0), Point);
+				const double Wanted = FMath::Clamp<double>(Gap + Push, -MostGive, 0);
+				Pair.ModifyTargetSeparation(MostPush > 0 ? FMath::Max(Gap, -MostPush) + FMath::Min(Wanted - Gap, MostPush) : Wanted, Point);
 				Pair.ModifyEnableVelocitySolve(false, Point); // or the solver would still stop them dead
 			}
 		}
