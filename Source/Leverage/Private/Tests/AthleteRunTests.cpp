@@ -180,6 +180,72 @@ bool FRunAnswerTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunFirstStepsTest, "Leverage.Run.PushesHardFromTheFirstStep", PhysicsTestFlags)
+bool FRunFirstStepsTest::RunTest(const FString&)
+{
+	// At 30 fps he takes more careful steps.
+	constexpr int32 Tries = 8;
+	constexpr double Never = 3;
+	for (const float Rate : {60.f, 120.f})
+	{
+		TArray<double> First, Again;
+		for (int32 Try = 0; Try < Tries; ++Try)
+		{
+			FRunField Drill(Rate, 130.f + Try * 360.f / Tries, 1.3);
+			auto SecondsUntil = [&](TFunctionRef<bool()> Done)
+			{
+				double Seconds = 0;
+				while (Seconds < Never && !Done())
+				{
+					Drill.Run(1 / Rate);
+					Seconds += 1 / Rate;
+				}
+				return Seconds;
+			};
+			Drill.Athlete->Intent.Move = Drill.Direction(0);
+			First.Add(SecondsUntil([&] { return Drill.Speed(0) > 4; }));
+			Drill.Run(1.5);
+			// A hard stop must not make the next start careful.
+			Drill.Athlete->Intent.Move = FVector::ZeroVector;
+			Drill.Run(2);
+			Drill.Athlete->Intent.Move = Drill.Direction(0);
+			Again.Add(SecondsUntil([&] { return Drill.Speed(0) > 4; }));
+			TestTrue(TEXT("The help stays within its limits"), Drill.MostPushN < 401 && Drill.MostLiftN < 301 && Drill.MostTurnNm < 540);
+		}
+		First.Sort();
+		Again.Sort();
+		AddInfo(FString::Printf(TEXT("%.0f fps: 4 m/s after %.2f s (%.2f to %.2f), after a stop %.2f s (%.2f to %.2f)"), Rate,
+			First[Tries / 2], First[0], First.Last(), Again[Tries / 2], Again[0], Again.Last()));
+		TestTrue(TEXT("Gets going quickly"), First[Tries / 2] < 0.7);
+		TestTrue(TEXT("also when he has just stopped"), Again[Tries / 2] < 0.9);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunWeaveTest, "Leverage.Run.StaysUpWeaving", PhysicsTestFlags)
+bool FRunWeaveTest::RunTest(const FString&)
+{
+	// A new direction every 0.3 to 1.2 s, now and then none, as a player might steer him. He still goes down in about one of ten of these.
+	constexpr int32 Tries = 40;
+	int32 Fell = 0;
+	for (int32 Try = 0; Try < Tries; ++Try)
+	{
+		FRandomStream Random(901 + Try);
+		FRunField Drill(60, Random.FRandRange(-180.f, 180.f), 1);
+		for (double Clock = 0; Clock < 10 && !Drill.Athlete->HasFallen();)
+		{
+			Drill.Athlete->Intent.Move = Drill.Direction(Random.FRandRange(-90.f, 90.f)) * (Random.FRand() < 0.15f ? 0 : 1);
+			const double Hold = Random.FRandRange(0.3f, 1.2f);
+			Drill.Run(Hold);
+			Clock += Hold;
+		}
+		Fell += Drill.Athlete->HasFallen();
+	}
+	AddInfo(FString::Printf(TEXT("Fell in %d of %d weaves of 10 s"), Fell, Tries));
+	TestTrue(TEXT("Seldom falls when the direction keeps changing"), Fell <= 8);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunLowTest, "Leverage.Run.StaysUpWhenLow", PhysicsTestFlags)
 bool FRunLowTest::RunTest(const FString&)
 {

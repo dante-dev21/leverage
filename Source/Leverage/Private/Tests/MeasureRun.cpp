@@ -401,7 +401,8 @@ namespace
 		}
 		struct FKey { const TCHAR* Name; double Turn; double Effort; };
 		const FKey Keys[] = {{TEXT("cut 45"), 45, 1}, {TEXT("cut 90"), 90, 1}, {TEXT("turn back"), 180, 1}, {TEXT("stop"), 0, 0}};
-		TArray<double> Look[4], Moved[4], Half[4], Most[4];
+		TArray<double> Look[4], Moved[4], Half[4], Most[4], Turned[4], Fast[4];
+		double Lent[4] = {0, 0, 0, 0}, Done[4] = {0, 0, 0, 0};
 		int32 Fell[4] = {0, 0, 0, 0};
 		double Twist = 0, HeadSway = 0;
 		for (int32 Moment = 0; Moment < Moments; ++Moment)
@@ -438,21 +439,30 @@ namespace
 				Drill.Go(Keys[Key].Turn, Keys[Key].Effort);
 				const FVector Change = Drill.Direction(Keys[Key].Turn) * Was.Size() * Keys[Key].Effort - Was;
 				const FVector Way = Change.GetSafeNormal();
-				double At[4] = {-1, -1, -1, -1};
+				FVector Before = Drill.Velocity();
+				double At[6] = {-1, -1, -1, -1, -1, -1};
 				int32 Frame = 0;
 				Drill.Run(After, [&]
 				{
+					if (At[3] < 0 && Drill.Athlete->IsUp())
+					{
+						Lent[Key] += (Drill.Athlete->HelpForceN() | Way) / (Drill.Athlete->MassKg * Rate);
+						Done[Key] += (Drill.Velocity() | Way) - (Before | Way);
+					}
+					Before = Drill.Velocity();
 					const double Clock = (Frame + 1) / Rate;
 					auto Reached = [&](int32 What, bool bNow) { if (At[What] < 0 && bNow) { At[What] = Clock; } };
 					Reached(0, FMath::Abs(FMath::FindDeltaAngleRadians(HeadWithout[Frame], Yaw(Drill, Head))) > FMath::DegreesToRadians(10.0));
 					Reached(1, ((Drill.Velocity() - Without[Frame]) | Way) > 1);
 					Reached(2, ((Drill.Velocity() - Was) | Way) > 0.5 * Change.Size());
 					Reached(3, ((Drill.Velocity() - Was) | Way) > 0.9 * Change.Size());
+					Reached(4, Drill.Velocity().Size() > 1 && (Drill.Velocity().GetSafeNormal() | Drill.Direction(Keys[Key].Turn)) > FMath::Cos(FMath::DegreesToRadians(20.0)));
+					Reached(5, (Drill.Velocity() | Drill.Direction(Keys[Key].Turn)) > 4);
 					++Frame;
 				});
 				Fell[Key] += Drill.Athlete->HasFallen();
-				TArray<double>* Lists[4] = {&Look[Key], &Moved[Key], &Half[Key], &Most[Key]};
-				for (int32 What = 0; What < 4; ++What)
+				TArray<double>* Lists[6] = {&Look[Key], &Moved[Key], &Half[Key], &Most[Key], &Turned[Key], &Fast[Key]};
+				for (int32 What = 0; What < 6; ++What)
 				{
 					if (At[What] >= 0)
 					{
@@ -465,6 +475,11 @@ namespace
 		{
 			Say(FString::Printf(TEXT("%.0f fps %s: ms until the head turns %s, 1 m/s changed %s, half done %s, nearly done %s, fell %d of %d"), Rate, Keys[Key].Name,
 				Keys[Key].Effort > 0 ? *Spread(Look[Key], Moments) : TEXT("-"), *Spread(Moved[Key], Moments), *Spread(Half[Key], Moments), *Spread(Most[Key], Moments), Fell[Key], Moments));
+			if (Keys[Key].Effort > 0)
+			{
+				Say(FString::Printf(TEXT("%.0f fps %s: ms until he moves within 20 deg of the new way %s, at 4 m/s that way %s. %.0f%% of the change came from the help along the ground"), Rate, Keys[Key].Name,
+					*Spread(Turned[Key], Moments), *Spread(Fast[Key], Moments), 100 * Lent[Key] / FMath::Max(0.1, Done[Key])));
+			}
 		}
 		TArray<double> To[3];
 		for (const FStart& Start : Starts)
@@ -477,6 +492,21 @@ namespace
 			Drill.Run(3, [&] { for (int32 What = 0; What < 3; ++What) { if (At[What] < 0 && (Drill.Velocity() | Drill.Direction(0)) > Speeds[What]) { At[What] = Drill.Clock - From; To[What].Add(At[What]); } } });
 		}
 		Say(FString::Printf(TEXT("%.0f fps start: ms to 1 m/s %s, 2 m/s %s, 4 m/s %s"), Rate, *Spread(To[0], UE_ARRAY_COUNT(Starts)), *Spread(To[1], UE_ARRAY_COUNT(Starts)), *Spread(To[2], UE_ARRAY_COUNT(Starts))));
+		TArray<double> Again;
+		for (const FStart& Start : Starts)
+		{
+			// A stop counts as a hard turn, and must not make the next start careful.
+			FDrill Drill(Rate, Start.Yaw, Start.Wait);
+			Drill.Go(0);
+			Drill.Run(2.5);
+			Drill.Go(0, 0);
+			Drill.Run(2);
+			Drill.Go(0);
+			const double From = Drill.Clock;
+			double At = -1;
+			Drill.Run(3, [&] { if (At < 0 && (Drill.Velocity() | Drill.Direction(0)) > 4) { At = Drill.Clock - From; Again.Add(At); } });
+		}
+		Say(FString::Printf(TEXT("%.0f fps start again 2 s after a stop at full speed: ms to 4 m/s %s"), Rate, *Spread(Again, UE_ARRAY_COUNT(Starts))));
 		Say(FString::Printf(TEXT("%.0f fps looks: shoulders turn %.0f deg against the hips from side to side, head nods %.0f deg"), Rate, Twist, HeadSway));
 		if (Args.Num() > 0 && Args.Last() == TEXT("quit"))
 		{

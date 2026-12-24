@@ -49,6 +49,7 @@ namespace
 	// With the hips below this the body is falling, m.
 	constexpr double CollapsedM = 0.65;
 	constexpr double LowestM = 0.5;        // about the height of the knees
+	constexpr float ShakySeconds = 1.5f; // that someone who got up takes short, careful steps
 
 	// Once steady, bring the feet back together.
 	constexpr double RestingWidth = 0.20;
@@ -254,9 +255,11 @@ void AAthlete::Think(float DeltaSeconds)
 	if (!bUp)
 	{
 		bBlocking = bDriving = false;
+		Shaky = ShakySeconds;
 		PoseFall(Body, DeltaSeconds);
 		return;
 	}
+	Shaky = FMath::Max(0.f, Shaky - DeltaSeconds);
 	const bool bBlock = WantsToBlock(Body);
 	bDriving = !bBlock && WantsToDrive(Body);
 	if (bBlock || bDriving)
