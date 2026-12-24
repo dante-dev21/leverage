@@ -166,16 +166,10 @@ namespace
 	{
 		FRandomStream Random(Seed);
 		FDrill Drill(Rate, Random.FRandRange(-180.f, 180.f), 1.f);
-		double Prev = 0;
 		while (Drill.Clock < 11 && !Drill.Athlete->HasFallen())
 		{
-			const float Turn = Random.FRandRange(-90.f, 90.f); const bool bStop = Random.FRand() < 0.15f; // TEMP
-			const FVector V = Drill.Velocity(); const double At = Drill.Clock;
-			Drill.Go(Turn, bStop ? 0 : 1);
-			double FellAt = -1; int32 PushedF = 0;
-			Drill.Run(Random.FRandRange(0.3f, 1.2f), [&] { if (FellAt < 0) { PushedF += Drill.Athlete->PushForceN().Size() > 0; if (Drill.Athlete->HasFallen()) { FellAt = Drill.Clock - At; } } });
-			if (FellAt >= 0) { const FVector D = Drill.Direction(Turn); UE_LOG(LogTemp, Display, TEXT("WEAVEFALL seed %d at %.1f s, %.2f s after key: %s, speed then %.1f, turn asked %.0f, before that %.0f, pushed %d frames"), Seed, Drill.Clock, FellAt, bStop ? TEXT("STOP") : TEXT("go"), V.Size(), bStop ? 0.0 : FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(V.GetSafeNormal() | D, -1.0, 1.0))), Prev, PushedF); }
-			Prev = bStop ? -1 : FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(V.GetSafeNormal() | Drill.Direction(Turn), -1.0, 1.0)));
+			Drill.Go(Random.FRandRange(-90.f, 90.f), Random.FRand() < 0.15f ? 0 : 1);
+			Drill.Run(Random.FRandRange(0.3f, 1.2f));
 		}
 		return !Drill.Athlete->HasFallen() ? -1 : Drill.Clock - 1;
 	}
@@ -418,7 +412,7 @@ namespace
 		const FKey Keys[] = {{TEXT("cut 45"), 45, 1}, {TEXT("cut 90"), 90, 1}, {TEXT("turn back"), 180, 1}, {TEXT("stop"), 0, 0}};
 		TArray<double> Look[4], Moved[4], Half[4], Most[4], Turned[4], Fast[4];
 		double Lent[4] = {0, 0, 0, 0}, Done[4] = {0, 0, 0, 0}, Pushed[4] = {0, 0, 0, 0}, MostPushed = 0, Air[4] = {0, 0, 0, 0}, Noted[4] = {0, 0, 0, 0}, Leant[4] = {0, 0, 0, 0};
-		TArray<double> Slid[5];
+		TArray<double> Slid[4];
 		int32 Fell[4] = {0, 0, 0, 0};
 		double Twist = 0, HeadSway = 0;
 		for (int32 Moment = 0; Moment < Moments; ++Moment)
