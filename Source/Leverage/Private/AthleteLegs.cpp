@@ -316,7 +316,8 @@ void AAthlete::PoseUpright(const FSense& Body, float DeltaSeconds)
 	const FVector2D Right(-Heading.Y, Heading.X);
 	const bool bStepping = SwingSide != INDEX_NONE;
 	bAlert = GatherSide == INDEX_NONE && (bStepping || PlantedTime < 0.6f || Balance.Size() > 0.08);
-	const double Low = FMath::Clamp(Intent.PadLevel, 0.f, 1.f);
+	const FReadyStance Ready = GetReady(DeltaSeconds);
+	const double Low = FMath::Max<double>(FMath::Clamp(Intent.PadLevel, 0.f, 1.f), Ready.Low);
 	Crouch = FMath::FInterpTo(Crouch, static_cast<float>((bAlert ? StepCrouch : StandCrouch) + LowCrouch * Low), DeltaSeconds, 8.f);
 
 	// Where the body should come to rest.
@@ -336,8 +337,8 @@ void AAthlete::PoseUpright(const FSense& Body, float DeltaSeconds)
 	{
 		Trim = FVector2D::ZeroVector;
 	}
-	Support += Trim;
-	const FQuat PelvisAim = FRotationMatrix::MakeFromXZ(Heading, FVector::UpVector).ToQuat();
+	Support += Trim + Right * Ready.Aside;
+	const FQuat PelvisAim = FRotationMatrix::MakeFromXZ(Heading, FVector::UpVector).ToQuat() * FQuat(FVector::RightVector, Ready.Tilt);
 	const FQuat PelvisNow = Parts[Pelvis]->GetComponentQuat();
 
 	// Stand as tall as the planted legs allow.
@@ -411,7 +412,7 @@ void AAthlete::PoseUpright(const FSense& Body, float DeltaSeconds)
 
 	AimJoint(Abdomen, LowBendDeg * 0.5 * Low, 0);
 	AimJoint(Chest, LowBendDeg * 0.5 * Low, 0);
-	AimJoint(Head, -LowBendDeg * 0.5 * Low, 0);
+	LookAround(DeltaSeconds, -LowBendDeg * 0.5 * Low);
 }
 
 void AAthlete::PoseFall(float DeltaSeconds)

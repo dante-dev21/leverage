@@ -19,7 +19,7 @@ class UPrimitiveComponent;
  * Standing, stepping and falling, nothing holds the body up except its own legs pushing on the ground. When its weight is about
  * to leave its feet, it swings a leg to where it can catch itself. On the run it still needs a limited push and turn on its trunk
  * that do not come from its legs: see "The help" in docs/PHYSICS.md. There is none of it while two athletes touch.
- * The code is in five files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthleteArms.cpp and AthleteLook.cpp.
+ * The code is in six files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthletePosture.cpp (head, trunk, arm swing), AthleteArms.cpp and AthleteLook.cpp.
  */
 UCLASS()
 class LEVERAGE_API AAthlete : public APawn
@@ -190,6 +190,25 @@ private:
 	FVector DriveLeg(int32 Side, const FVector& PressureM, const FVector& WantedN, const FQuat& FootRotation, bool bApply, float DeltaSeconds);
 	FVector SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acceleration, float DeltaSeconds);
 
+	// Head, trunk and free arms, in AthletePosture.cpp.
+	/** The nearest other athlete he can see, whichever way he faces. */
+	const AAthlete* FindOpponent() const;
+	/** Turns the head to where he wants to go, or to the opponent, and keeps the gaze level while the body moves under it. BracedDeg is how he bends the neck when he braces it. */
+	void LookAround(float DeltaSeconds, double BracedDeg);
+	/** Feels how far apart the legs are, and works out how far that turns the shoulders one way and the hips the other. */
+	void FeelStride(float DeltaSeconds);
+	void PoseTrunk();
+	void SwingArm(int32 Side);
+
+	/** How someone holds himself who waits for an opponent. */
+	struct FReadyStance
+	{
+		double Low;   // 0 to 1, as with the pads
+		double Tilt;  // of the hips, rad
+		double Aside; // of the weight, m
+	};
+	FReadyStance GetReady(float DeltaSeconds);
+
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPrimitiveComponent>> Parts;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPhysicsConstraintComponent>> Joints;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UAthleteSkin> Skin;
@@ -260,4 +279,17 @@ private:
 	FVector2D Placing = FVector2D::ZeroVector; // acceleration to put the next foot down for, m/s^2
 	FVector2D RunLean = FVector2D::ZeroVector;
 	float RideHeight = 1.f; // of the pelvis, m
+
+	// Posture.
+	double LastFacing = 0;    // where he faced a frame ago, rad
+	double GazeAside = 0;     // where he looks, from where he faces, rad
+	double GazeLow = 0;       // and how far down
+	double LeftAhead = 0;     // of the left thigh ahead of the right one, rad
+	double LeftAheadRate = 0; // rad/s
+	double Vigour = 1;        // of the arms and shoulders. Less when he jogs or is thrown off balance
+	double TwistShare = 1;    // of the usual twist
+	double ShoulderLead = 0;  // of the shoulders ahead of the hips into a turn, rad
+	double TrunkTurn[3] = {0, 0, 0}; // how far pelvis, abdomen and chest should be turned from where he faces, rad
+	float Readiness = 0.f;    // 0 to 1, of someone who waits for an opponent
+	float WaitTime = 0.f;
 };

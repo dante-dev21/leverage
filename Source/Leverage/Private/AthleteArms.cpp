@@ -441,16 +441,13 @@ void AAthlete::PoseArms(float DeltaSeconds)
 		}
 		else if (bRunning)
 		{
-			// Each arm swings with the leg on the other side, which keeps the body from twisting.
-			const double Swing = FMath::Clamp((BendDeg(Thighs[1 - Side]) + 25) * 0.9, -45.0, 45.0);
-			AimJoint(UpperArms[Side], Swing, 12 * Outward[Side]);
-			AimJoint(Forearms[Side], -85 + 0.4 * Swing, 0);
-			AimJoint(Hands[Side], FQuat::Identity);
+			SwingArm(Side);
 		}
 		else
 		{
-			AimJoint(UpperArms[Side], SwingBack * ArmsOut, 35 * Outward[Side] * ArmsOut);
-			AimJoint(Forearms[Side], -20 - 40 * ArmsOut, 0);
+			const double InFront = Ball ? 0 : Readiness * (1 - ArmsOut); // of someone who waits for an opponent
+			AimJoint(UpperArms[Side], SwingBack * ArmsOut - 28 * InFront, (35 * ArmsOut + 8 * InFront) * Outward[Side]);
+			AimJoint(Forearms[Side], -20 - 40 * ArmsOut - 55 * InFront, 0);
 			AimJoint(Hands[Side], FQuat::Identity);
 		}
 	}

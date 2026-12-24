@@ -14,6 +14,8 @@ Two bodies exist side by side. `AAthlete` is the realistic jointed body that pla
 
 **Stepping.** When the capture point stays outside the feet for 0.1 s, the body swings a leg to where the capture point will be when the foot lands. It can take several steps. Once steady, it shifts its weight and brings its feet back together.
 
+**Waiting.** Someone who stands and sees an opponent on his feet, 2 to 25 m away, gets ready: knees and hips bend, the hips drop by 4 cm, the hands come up in front unless he has the ball, and he shifts his weight from foot to foot now and then. The lower stance also catches shoves with fewer steps than the straight one.
+
 **Getting low.** With the pads down, a standing body holds its hips 15 cm lower and bends its trunk forward.
 
 **Falling.** When the hips drop below 65 cm (50 cm for someone who got low on purpose) or tip past 60 degrees, it stops trying to stand. It bends its legs and reaches for the ground with its arms. Falling backwards it also curls up and tucks its chin. After two seconds it goes limp. It cannot get up yet.
@@ -33,6 +35,8 @@ Two bodies exist side by side. `AAthlete` is the realistic jointed body that pla
 - *The plan.* From the wanted direction and effort comes a wanted acceleration. Speeding up is limited by muscle, which fades with speed. Turning and braking are limited by grip. The body turns to face where it is going, but never its back to where it is still moving.
 - *The foot on the ground* pushes. The push that would give the wanted acceleration, hold the hips at height and keep the trunk at its lean becomes torques in the hip, knee and ankle, never more than the weakest of the three can hold. The pressure stays under the foot. A second, weaker pull keeps the leg in shape, and it comes on top: see "What is still faked".
 - *The foot in the air* swings to where the body will be when it lands, and sweeps back to meet the ground. A real runner also lands far out to the side for a cut and far back to speed up. This one does so by a few centimetres only, because more made him fall. That is the main reason why he needs help in cuts and starts. The knee folds first and reaches out late, so the toes clear the grass. The hips sink into a hard cut so that the leg can reach further.
+- *The trunk* is not one block. The hips go forward a little with each leg and the shoulders turn the other way, driven by how far apart the thighs are. Into a turn the shoulders go ahead of the hips. All of it gets smaller when he jogs, carries the ball, gets low, touches someone or is thrown off balance, and at 30 fps, where he answers too late for more.
+- *Free arms* swing with the leg on the other side, hardest when he sets off.
 - *Getting low* brings the hips down by about 10 cm, leans the trunk forward, takes the bounce out of the stride and costs a third of the speed.
 
 **The help.** One leg at a time cannot yet do all of this, so while a foot is down the runner's trunk also gets help that comes from nowhere: at most 400 N along the ground, 300 N upwards, 500 N·m against tipping and 200 N·m against turning. At full speed it uses roughly 40% of that. It is the largest piece of cheating in the game, so:
@@ -47,17 +51,19 @@ What comes of it. Measure again with `lev.MeasureRun 60` and `lev.MeasureWeave 6
 
 | | 30 fps | 60 fps | 120 fps |
 |---|---|---|---|
-| Top speed | 5.2 to 5.6 m/s | 5.6 to 5.9 m/s | 5.7 to 6.1 m/s |
-| Reaches 4 m/s after | 1.1 to 1.4 s | 1.1 s | 1.1 s |
-| Turns 45 / 90 / 180 degrees at full speed in about | 0.6 / 1.3 / 1.6 s | 0.6 / 1.2 / 1.5 s | 0.5 / 1.3 / 1.4 s |
-| Stops from full speed within | 1.7 to 2.6 m, but fell once of 4 | 1.6 to 2.8 m | 2.2 to 3.1 m |
-| Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction | 15 | 2 | 1 |
-| Fell in 16 drills with the pads down | 0 | 0 | 0 |
-| Falls while changing direction at random all the time | every 54 s | every 131 s | every 129 s |
+| Top speed | 5.1 to 5.7 m/s | 5.6 to 5.9 m/s | 6.0 to 6.1 m/s |
+| Reaches 4 m/s after | 1.2 to 1.4 s | 1.1 s | 1.1 s |
+| Turns 45 / 90 / 180 degrees at full speed in about | 0.6 / 1.3 / 1.6 s | 0.5 / 1.2 / 1.5 s | 0.4 / 1.2 / 1.4 s |
+| Stops from full speed within | 1.9 to 2.6 m | 1.7 to 2.6 m | 2.2 to 2.3 m |
+| Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction | 13 and 17 | 3 and 8 | 2 |
+| Fell in 16 drills with the pads down | 0 and 2 | 1 and 2 | 0 |
+| Falls while changing direction at random all the time | every 54 s, before the trunk moved | every 193 s | every 129 s, before the trunk moved |
 
 A change that should not matter at all moves the falls by two or three, so compare more than one run before believing a difference that small.
 
-The planted foot still slides at 0.6 to 1.1 m/s at full speed, and at half that when jogging. A real one hardly slides at all.
+The planted foot still slides at 0.6 to 1.3 m/s at full speed, and at half that when jogging. A real one hardly slides at all.
+
+**Looking.** The head turns first: a runner looks where the player wants to go, someone who waits or chases the ball carrier looks at him. The neck answers the movement of the chest, so the gaze stays level while the body rocks under it. Within 2 m of an opponent, or while he catches himself with a step, he braces his neck instead. Measure with `lev.MeasureAnswer 60`. Looking is only a pose: what he sees changes nothing that he does.
 
 **Reaching.** An arm that goes for something solves where its shoulder and elbow have to be for the hand to get there, and its muscles pull it to that pose. Nothing moves the hand itself. Free hands come up in front when someone comes closer than about a metre. A ball carrier keeps his free arm up against anyone that near.
 
@@ -153,6 +159,8 @@ A low player leans further and pushes lower, so they win against an equal oppone
 `Leverage.Body.*` checks the jointed athlete: it stands on its own legs, absorbs a 20 Ns shove from any side without a step, catches 50 to 75 Ns by stepping at 30, 60 and 120 fps, brings its feet back together afterwards, throws its arms outwards, goes down from 200 Ns, gets the same shove at any frame rate, and its knees and elbows never bend backwards.
 
 `Leverage.Run.*` lets it run, cut and stop at 30, 60 and 120 fps, upright and low and facing several ways, and asks for it to stay up in at least three of four (half at 30 fps, where it falls more), checks that the help stays within its limits, and that there is none while two athletes touch.
+
+`Leverage.Posture.*` checks at 30, 60 and 120 fps that the head answers a key within 0.11 s, before the shoulders and then the hips, that the shoulders and arms go against the legs, less when he jogs, that the gaze stays level, and that someone who waits for an opponent bends his knees, watches him and can still take a shove.
 
 `Leverage.Arms.*` puts two of them face to face, turned and away from the origin, mostly at 30, 60 and 120 fps. The ball stays tucked through light shoves, is ripped loose at its grip force, later when a hand covers it, and is an ordinary ball from then on. Both hands take hold of someone a step away, lower for a low tackler, and never of someone out of reach or behind. A hand holds only where it still is, and only the one it says it holds. A falling tackler pulls the other down with him, one who falls without a hold still gets one, a hold breaks at its limit and needs a moment before the next try, letting go frees both, and joints stay human in a hard tackle.
 
