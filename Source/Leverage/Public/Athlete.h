@@ -8,6 +8,7 @@
 #include "Athlete.generated.h"
 
 class AFootball;
+class FAthletePads;
 class UAthleteSkin;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
@@ -19,7 +20,7 @@ class UPrimitiveComponent;
  * Standing, stepping and falling, nothing holds the body up except its own legs pushing on the ground. When its weight is about
  * to leave its feet, it swings a leg to where it can catch itself. On the run it still needs a limited push and turn on its trunk
  * that do not come from its legs: see "The help" in docs/PHYSICS.md. There is none of it while two athletes touch.
- * The code is in eight files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthletePosture.cpp (head, trunk, arm swing), AthleteArms.cpp, AthleteStiffArm.cpp, AthleteRise.cpp (falling and getting up) and AthleteLook.cpp.
+ * The code is in nine files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthletePosture.cpp (head, trunk, arm swing), AthleteArms.cpp, AthleteGrip.cpp, AthleteStiffArm.cpp, AthleteRise.cpp (falling and getting up) and AthleteLook.cpp.
  */
 UCLASS()
 class LEVERAGE_API AAthlete : public APawn
@@ -62,6 +63,16 @@ public:
 	int32 HandsHolding() const;
 	bool IsWrapping() const { return HandsHolding() > 0; }
 	AAthlete* GetHeld() const { return IsWrapping() ? WrapTarget.Get() : nullptr; }
+	/** The part of the other athlete that a hand holds, or INDEX_NONE for an empty hand. */
+	int32 HeldPart(int32 Side) const { return Grips[Side] ? HeldParts[Side] : INDEX_NONE; }
+	/** The most a hand can hold on to what it has hold of. Pulled harder, it slips. */
+	double HoldLimitN(int32 Side) const;
+	/** How hard a hand really pulls on what it holds, as the physics felt it in its last step. */
+	FVector HoldForceN(int32 Side) const;
+	/** Whether a closed hand is being dragged along what it holds. */
+	bool IsSlipping(int32 Side) const { return Grips[Side] && bSlipping[Side]; }
+	/** The spot a hand holds, and the way straight off the skin there. */
+	FTransform HoldSpot(int32 Side) const;
 
 	/** Any push on the body that did not come through its joints or from touching something, averaged over the last frame. Zero means every step is real. */
 	FVector HelpForceN() const { return HelpN; }
@@ -167,6 +178,16 @@ private:
 	bool IsTouching(int32 Side) const;
 	void CloseGrip(int32 Side);
 	void ReleaseGrip(int32 Side);
+	/** Links a hand to a spot on the other body, given in the space of that part. Its X axis points straight off the skin. */
+	void HoldAt(int32 Side, UPrimitiveComponent* Mine, const FVector& Hand, int32 Part, const FTransform& Spot);
+	/** Lets the hand slip as far as it was pulled too hard. False when it has come off. */
+	bool KeepHold(int32 Side, float DeltaSeconds);
+	/** Sets how hard the link of a closed hand may pull. */
+	void LimitHold(int32 Side);
+	/** Whether both hands meet on the far side of the other one. */
+	bool AreHandsLocked() const;
+	/** Moves a spot to the nearest skin a hand could slide to from a part, and says which part that is on. Returns the way straight off the skin. */
+	FVector FindSkin(FVector& Spot, int32& Part) const;
 	FVector Shoulder(int32 Side) const; // metres
 	/** Aims an arm so that its hand goes to a place, in metres. */
 	void AimArm(int32 Side, const FVector& Hand, const FVector& ElbowSide, double HandBendDeg, double Strength, double Damping);
@@ -277,9 +298,12 @@ private:
 	UPROPERTY() TObjectPtr<AFootball> Ball;
 	UPROPERTY() TArray<TObjectPtr<UPhysicsConstraintComponent>> BallLinks; // the first one holds the ball, the others only let it through the body
 	UPROPERTY() TObjectPtr<UPhysicsConstraintComponent> Grips[2];
+	int32 HeldParts[2] = {INDEX_NONE, INDEX_NONE};
+	bool bSlipping[2] = {false, false};
+	FAthletePads* Padding = nullptr;
 	TWeakObjectPtr<AAthlete> WrapTarget;
 	FTouch Touches[2];
-	float GripRest[2] = {0.f, 0.f}; // before a broken grip can close again, seconds
+	float GripRest[2] = {0.f, 0.f}; // before a hand that came off can close again, seconds
 	float OnArm[2] = {0.f, 0.f};    // spent pressed against an arm of theirs, seconds
 	int32 BallSide = INDEX_NONE;
 	float MeetTime = 0.f; // left with the hands up, seconds

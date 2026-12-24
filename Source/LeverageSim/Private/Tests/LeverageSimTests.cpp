@@ -4,6 +4,7 @@
 #include "BallFlight.h"
 #include "BodyMechanics.h"
 #include "BodyPlan.h"
+#include "BodySurface.h"
 #include "Support.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -136,6 +137,27 @@ bool FArmReachTest::RunTest(const FString&)
 
 	const ArmReach::FArmPose Far = ArmReach::SolveArm(Shoulder, Shoulder + FVector(3, 0, 0), Out, 0.29, 0.35);
 	TestTrue(TEXT("Out of reach, the arm points at it"), (-Far.UpperArm.GetAxisZ()).X > 0.95 && (-Far.Forearm.GetAxisZ()).X > 0.95);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBodySurfaceTest, "Leverage.Sim.BodySurface", SimTestFlags)
+bool FBodySurfaceTest::RunTest(const FString&)
+{
+	const FSegmentPlan& Waist = BodyPlan::Segments()[BodyPlan::Abdomen]; // 20 cm deep, 28 wide, 18 high
+	const BodyPlan::FSkinSpot Back = BodyPlan::NearestSkin(Waist, FVector(-0.13, 0.05, 0.02));
+	TestTrue(TEXT("The back faces backwards"), Back.Normal.Equals(FVector(-1, 0, 0), 1e-6) && Back.Spot.Equals(FVector(-0.1, 0.05, 0.02), 1e-6));
+	TestNearlyEqual(TEXT("3 cm away"), Back.DistanceM, 0.03, 1e-6);
+	const BodyPlan::FSkinSpot Corner = BodyPlan::NearestSkin(Waist, FVector(0.2, 0.24, 0));
+	TestTrue(TEXT("Corners are round"), Corner.Normal.X > 0.5 && Corner.Normal.Y > 0.5);
+	const BodyPlan::FSkinSpot Inside = BodyPlan::NearestSkin(Waist, FVector(0.02, 0.12, 0.085));
+	TestTrue(TEXT("From inside, out through the side and never through the end"), Inside.DistanceM < 0 && Inside.Normal.Equals(FVector(0, 1, 0), 1e-6));
+	const BodyPlan::FSkinSpot Above = BodyPlan::NearestSkin(Waist, FVector(0.1, 0, 0.12));
+	TestTrue(TEXT("Past the end, the way off is straight on"), Above.Normal.Equals(FVector(0, 0, 1), 1e-6) && Above.Spot.Equals(FVector(0.1, 0, 0.09), 1e-6));
+
+	const BodyPlan::FSkinSpot Shin = BodyPlan::NearestSkin(BodyPlan::Segments()[BodyPlan::ShankL], FVector(0, -0.2, 0.1));
+	TestTrue(TEXT("A shin is round"), Shin.Spot.Equals(FVector(0, -0.055, 0.1), 1e-6));
+	const BodyPlan::FSkinSpot Toes = BodyPlan::NearestSkin(BodyPlan::Segments()[BodyPlan::FootL], FVector(0.17, 0, 0.04));
+	TestTrue(TEXT("A foot ends at the toes"), Toes.Normal.X > 0.9 && FMath::IsNearlyEqual(Toes.Spot.X, 0.14, 1e-6));
 	return true;
 }
 
