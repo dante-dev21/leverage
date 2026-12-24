@@ -203,6 +203,10 @@ private:
 	void MeetContact(int32 Side, const AAthlete& Other);
 	/** The nearest other athlete that the free arm could keep away. */
 	AAthlete* FindToFend(int32 Side) const;
+	/** Holds the free arm up in front, bent, while nobody is near enough to push away. */
+	void HoldArmReady(int32 Side);
+	/** Aims an arm so that its hand goes to a place, given from the shoulder in metres, with the palm to the front. How tense scales the stiffness, not the strength. */
+	void AimPalm(int32 Side, const FVector& ToHand, const FVector& ElbowSide, double HowTense);
 	/** Thrusts the arm out straight at an opponent's chest and locks the elbow. */
 	void StiffArm(int32 Side, const AAthlete& Other);
 	void CradleBall(double Strength);
@@ -267,6 +271,8 @@ private:
 
 	// Blocking, in AthleteBlock.cpp.
 	bool WantsToBlock(const FSense& Body) const;
+	/** With the ball, the pads down and someone against him, he drives on with a blocker's stance and short steps. */
+	bool WantsToDrive(const FSense& Body) const;
 	void StartBlock(const FSense& Body);
 	void Block(const FSense& Body, float DeltaSeconds);
 	/** How far a push on the body shifts its balance, m. Felt from what the legs did and what came of it. */
@@ -386,6 +392,7 @@ private:
 
 	// Blocking.
 	bool bBlocking = false;
+	bool bDriving = false; // with the ball, see WantsToDrive. Then bBlocking is true as well
 	int32 LastSwing = 0;
 	FVector2D Pace = FVector2D::ZeroVector; // see BlockSpeed
 	FVector2D Loaded = FVector2D::ZeroVector; // see FeelLoad

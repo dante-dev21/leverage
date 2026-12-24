@@ -1,5 +1,5 @@
+#include "ChaseDrill.h"
 #include "PairField.h"
-#include "OneOnOneBrain.h"
 #include "SimUnits.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -15,6 +15,7 @@ namespace
 		double HeldFor = 0;
 		double Nearest = 0;
 		double Metres = 0;
+		double Squares = 0;
 
 		void Add(FPairField& Pair, double Seconds, TFunctionRef<void()> Steer)
 		{
@@ -46,7 +47,7 @@ namespace
 	FTries Stand(float Rate, float RunnerTurn, float SpeedMps, float PadLevel, bool bStiffArm)
 	{
 		FTries Tries;
-		for (const double Apart : {1.2, 1.35})
+		for (const double Apart : {1.2, 1.25, 1.3, 1.35})
 		{
 			for (const double Aside : {-0.2, -0.1, 0.0, 0.1, 0.2})
 			{
@@ -65,33 +66,43 @@ namespace
 	}
 
 	/** Chased by the computer's defender while running straight on. SideM is where that one starts, to the right of the carrier. */
-	FTries Chase(float Rate, double AheadM, double SideM, bool bStiffArm)
+	FTries Chase(float Rate, double AheadM, double SideM, int32 Seeds, bool bStiffArm)
 	{
 		FTries Tries;
-		for (int32 Seed = 1; Seed <= 10; ++Seed)
+		for (int32 Seed = 1; Seed <= Seeds; ++Seed)
 		{
-			FPairField Pair(0, 0, Rate, 180, 0);
-			const FVector Start = Pair.Runner->GetActorLocation();
-			Pair.Tackler->Destroy();
-			Pair.Tackler = Pair.Field.World->SpawnActor<AAthlete>(Start + FVector(AheadM, SideM + 0.05 * (Seed - 5), 0) * SimUnits::CmPerM, FRotator(0, SideM > 0 ? -90 : 90, 0));
-			Pair.HandBall();
-			Pair.Run(1);
-			FOneOnOneBrain Brain(Seed);
-			auto Place = [&](const AAthlete* Who) { return FVector2D(Who->CentreOfMass()) * SimUnits::MPerCm; };
-			auto Speed = [&](const AAthlete* Who) { return FVector2D(Who->CentreOfMassVelocity()) * SimUnits::MPerCm; };
-			double Ran = 0;
-			auto Steer = [&]
-			{
-				// Where he goes down the ball is dead, also when he gets up again.
-				Ran = Pair.Runner->IsDown() ? Ran : (Pair.Runner->CentreOfMass().X - Start.X) * SimUnits::MPerCm;
-				Pair.Runner->Intent.Move = FVector(1, 0, 0);
-				Pair.Runner->Intent.bStiffArm = bStiffArm && FVector2D::Distance(Place(Pair.Runner), Place(Pair.Tackler)) < 2.5;
-				Pair.Tackler->Intent = Brain.Defend({Place(Pair.Tackler), Speed(Pair.Tackler), Place(Pair.Runner), Speed(Pair.Runner), Pair.Tackler->IsWrapping()}, 1 / Pair.Rate);
-			};
-			Tries.Add(Pair, 4, Steer);
-			Tries.Metres += Ran;
+			const FChaseDrill::FResult One = FChaseDrill::Run(Rate, AheadM, SideM, Seed, bStiffArm);
+			++Tries.Total;
+			Tries.Held += One.bHeld;
+			Tries.Down += One.bDown;
+			Tries.Lost += One.bLost;
+			Tries.HeldFor += One.HeldFor;
+			Tries.Nearest += One.Nearest;
+			Tries.Metres += One.Metres;
+			Tries.Squares += One.Metres * One.Metres;
 		}
 		return Tries;
+	}
+
+	/** Runs about with the ball and nobody near, changing direction all the time. How often he falls within 10 s. */
+	int32 Alone(float Rate, int32 Tries, bool bStiffArm)
+	{
+		int32 Fell = 0;
+		for (int32 Seed = 301; Seed < 301 + Tries; ++Seed)
+		{
+			FRandomStream Random(Seed);
+			FPairField Pair(60, Random.FRandRange(-180.f, 180.f), Rate);
+			Pair.HandBall();
+			Pair.Runner->Intent.bStiffArm = bStiffArm;
+			Pair.Run(1);
+			while (Pair.Clock < 11 && !Pair.Runner->HasFallen())
+			{
+				Pair.Runner->Intent.Move = Pair.Direction(Random.FRandRange(-90.f, 90.f)) * (Random.FRand() < 0.15f ? 0 : 1);
+				Pair.Run(Random.FRandRange(0.3f, 1.2f));
+			}
+			Fell += Pair.Runner->HasFallen();
+		}
+		return Fell;
 	}
 
 	/** What the stiff arm is worth: the same tacklers against a carrier with and without it. */
@@ -99,6 +110,7 @@ namespace
 	{
 		const float Rate = Args.Num() > 0 ? FMath::Max(5.f, FCString::Atof(*Args[0])) : 60;
 		const FString What = Args.Num() > 1 ? Args[1] : FString();
+		const int32 Tries = Args.Num() > 2 && Args[2].IsNumeric() ? FCString::Atoi(*Args[2]) : 0;
 		const TPair<const TCHAR*, float> Sides[] = {{TEXT("front"), 0.f}, {TEXT("free"), 90.f}, {TEXT("ball"), -90.f}};
 		for (const auto& [Name, Turn] : Sides)
 		{
@@ -117,16 +129,31 @@ namespace
 				}
 			}
 		}
-		if (What == TEXT("run"))
+		if (What == TEXT("alone"))
+		{
+			const int32 Of = Tries > 0 ? Tries : 60;
+			for (const bool bStiffArm : {false, true})
+			{
+				UE_LOG(LogTemp, Display, TEXT("MEASURE %.0f fps, alone with the ball, changing direction for 10 s, %s: fell in %d of %d"), Rate, bStiffArm ? TEXT("ARM UP ") : TEXT("nothing"), Alone(Rate, Of, bStiffArm), Of);
+			}
+		}
+		const bool bBeside = What == TEXT("beside"); // only from where the arm can do something
+		if (What == TEXT("run") || bBeside)
 		{
 			for (const double Ahead : {5.0, 3.5, 2.5, 2.0})
 			{
+				if (bBeside && Ahead > 3)
+				{
+					continue;
+				}
 				for (const double Side : {-2.5, 2.5})
 				{
 					for (const bool bStiffArm : {false, true})
 					{
-						const FTries Tries = Chase(Rate, Ahead, Side, bStiffArm);
-						UE_LOG(LogTemp, Display, TEXT("MEASURE %.0f fps, chased from %.1f m ahead on the %s side, %s: %s, carried %.1f m"), Rate, Ahead, Side < 0 ? TEXT("free") : TEXT("ball"), bStiffArm ? TEXT("STIFF ARM") : TEXT("nothing  "), *Tries.Text(), Tries.Metres / Tries.Total);
+						const FTries Of = Chase(Rate, Ahead, Side, Tries > 0 ? Tries : 24, bStiffArm);
+						const double Mean = Of.Metres / Of.Total;
+						const double Unsure = FMath::Sqrt(FMath::Max(0.0, Of.Squares / Of.Total - Mean * Mean) / FMath::Max(1, Of.Total - 1)); // one standard error
+						UE_LOG(LogTemp, Display, TEXT("MEASURE %.0f fps, chased from %.1f m ahead on the %s side, %s: %s, carried %.1f m (+-%.1f)"), Rate, Ahead, Side < 0 ? TEXT("free") : TEXT("ball"), bStiffArm ? TEXT("STIFF ARM") : TEXT("nothing  "), *Of.Text(), Mean, Unsure);
 					}
 				}
 			}
@@ -137,7 +164,7 @@ namespace
 		}
 	}
 
-	FAutoConsoleCommand MeasureStiffArmCommand(TEXT("lev.MeasureStiffArm"), TEXT("lev.MeasureStiffArm <frames per second> <front|free|ball|low|run> [quit]: tacklers against a carrier with and without the stiff arm."), FConsoleCommandWithArgsDelegate::CreateStatic(&MeasureStiffArm));
+	FAutoConsoleCommand MeasureStiffArmCommand(TEXT("lev.MeasureStiffArm"), TEXT("lev.MeasureStiffArm <frames per second> <front|free|ball|low|run|beside|alone> [tries, for the last three] [quit]: tacklers against a carrier with and without the stiff arm."), FConsoleCommandWithArgsDelegate::CreateStatic(&MeasureStiffArm));
 }
 
 #endif
