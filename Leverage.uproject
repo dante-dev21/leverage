@@ -5,6 +5,7 @@
 	"Description": "Physics-driven American football.",
 	"Modules": [
 		{ "Name": "LeverageSim", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "LeverageRules", "Type": "Runtime", "LoadingPhase": "Default" },
 		{ "Name": "Leverage", "Type": "Runtime", "LoadingPhase": "Default" }
 	],
 	"Plugins": [
