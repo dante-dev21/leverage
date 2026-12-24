@@ -379,7 +379,7 @@ bool FGripCreepTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGripDragTest, "Leverage.Arms.LegsHoldLongerThanAChest", PhysicsTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGripDragTest, "Leverage.Arms.TacklerAroundTheLegsOutlastsAHandOnTheChest", PhysicsTestFlags)
 bool FGripDragTest::RunTest(const FString&)
 {
 	constexpr double HarderN = 600; // each second
