@@ -14,7 +14,7 @@ Two bodies exist side by side. `AAthlete` is the realistic jointed body that pla
 
 **Stepping.** When the capture point stays outside the feet for 0.1 s, the body swings a leg to where the capture point will be when the foot lands. It can take several steps. Once steady, it shifts its weight and brings its feet back together.
 
-**Waiting.** Someone who stands and sees an opponent on his feet, 2 to 25 m away, gets ready: knees and hips bend, the hips drop by 4 cm, the hands come up in front unless he has the ball, and he shifts his weight from foot to foot now and then. The lower stance also catches shoves with fewer steps than the straight one.
+**Waiting.** Someone who stands and has an opponent on his feet 2 to 25 m away, in any direction, gets ready: knees and hips bend, the hips drop by 4 cm, the hands come up in front unless he has the ball, and he shifts his weight from foot to foot now and then. The lower stance also catches shoves with fewer steps than the straight one.
 
 **Getting low.** With the pads down, a standing body holds its hips 15 cm lower and bends its trunk forward.
 
@@ -87,7 +87,7 @@ A change that should not matter at all moves the falls by two or three, so compa
 
 The planted foot still slides at 0.6 to 1.3 m/s at full speed, and at half that when jogging. A real one hardly slides at all.
 
-**Looking.** The head turns first: a runner looks where the player wants to go, someone who waits or chases the ball carrier looks at him. The neck answers the movement of the chest, so the gaze stays level while the body rocks under it. Within 2 m of an opponent, or while he catches himself with a step, he braces his neck instead. Measure with `lev.MeasureAnswer 60`. Looking is only a pose: what he sees changes nothing that he does.
+**Looking.** The head turns first: a runner looks where the player wants to go, someone who waits or chases the ball carrier looks at him. The neck answers the movement of the chest, so the gaze stays level while the body rocks under it. Within 2 m of an opponent, on whichever side, or while he catches himself with a step, he braces his neck instead. Measure with `lev.MeasureAnswer 60`. Looking is only a pose: what he sees changes nothing that he does.
 
 **Reaching.** An arm that goes for something solves where its shoulder and elbow have to be for the hand to get there, and its muscles pull it to that pose. Nothing moves the hand itself. Free hands come up in front when someone comes closer than about a metre. A ball carrier brings his free arm up against anyone that near, at half strength. That is a reflex, not the stiff arm.
 
@@ -237,7 +237,8 @@ A low player leans further and pushes lower, so they win against an equal oppone
 | A blocker does not grab, and a rusher has no move with his hands to get rid of the blocker's | Rushing is through him or around him | A hand swipe |
 | The capsule player is one rigid shape | No arms, legs or bending. Tackles look like colliding posts | `AAthlete`, in the football lab too |
 | Getting up is a fixed order of parts, and he does not step over or push off other players | It fails more often than a person's would, and always looks much the same | More ways to get up |
-| Held with two hands, he decides not to stand up | He never tries to tear himself loose from the ground | Trying, once a hold can slip |
+| Held with two hands, he decides not to stand up | He never tries to tear himself loose from the ground | Trying: a hold can slip now, so the hands should decide it, not a count of them |
+| He knows about an opponent behind him | He gets ready for someone he cannot see, and braces his neck when that one comes within 2 m | Eyes, as proposed in [VISION](VISION.md) |
 | Muscles reach full strength at once and at any speed | Quick moves are a little too strong. Real torque takes time to build and fades with speed | Limits on torque build-up and torque at speed |
 | One strength per joint for leaning sideways and turning | Sideways strength is the same as bending strength | A limit per axis |
 | The athlete thinks once per frame | Below 30 fps it reacts late and falls more easily | Control inside the physics step |
@@ -266,6 +267,6 @@ A low player leans further and pushes lower, so they win against an equal oppone
 
 `Leverage.Physics.*` checks outcomes: a low player drives back an equal opponent, a heavier tackler takes away more speed, a wrapped runner loses ground, more so when he is held low, running alone never causes a fumble but ripping the ball out does, a throw carries a realistic distance, and a spiral holds its line while an unspun ball tumbles.
 
-`Leverage.Block.*` runs at 30, 60 and 120 fps. The lower of two equal athletes gains ground and both stay up for it, a blocker who shuffles right and left turns back within a second and stays up, nobody gets any help, a rusher with nobody in front of him gets there in time, and in the drill, all three rates together, both sides win their share. It does not check how far he shuffles or how close his feet come.
+`Leverage.Block.*` runs at 30, 60 and 120 fps. The lower of two equal athletes gains ground and both stay up for it, a blocker who shuffles right and left turns back within a second and stays up, nobody gets any help, a rusher with nobody in front of him gets there in time, and in the drill, all three rates together, both sides win their share. He also has to get at least 0.3 m to each side, and his feet never cross.
 
 `Leverage.Game.*` lets the computer play whole matches against itself. Every match finishes, and both the carrier and the defender win their share. It also checks that keys keep their direction while the camera swings round.
