@@ -30,9 +30,10 @@ With the editor open, Claude can compile, press Play, run tests and take screens
 - It can report success when linking failed. Look for `error LNK` in its output.
 - Close the editor and use `Build.ps1` after adding a file to `LeverageSim`, changing a `Build.cs` or `.uproject`, and before committing.
 - `Test.ps1` tests the last full build, not live changes. For those, run the tests in the editor with `AutomationTestToolset`.
-- Console commands: `lev.Lab game|body|football`, `lev.Shove <Ns> <degrees>` and `lev.Reset` (body lab only), `lev.Watch 1` (the computer plays both sides, from the next match: press R), `lev.Help 0..1` (the help the runner gets), and `lev.Muscle`, `lev.PressureGain`, `lev.HeightRate`, `lev.TrunkRate`, `lev.StepSeconds`, `lev.Reaction` for live tuning. They keep their values after Play stops, so put them back, or restart the editor, before running tests in it.
-- These measure and freeze the editor while they run: `lev.Measure` (shoves), `lev.MeasureRun` (running drills), `lev.MeasureWeave` (how long it stays up while changing direction all the time), `lev.MeasureAnswer` (how soon he answers a key), `lev.MeasureArms` (wrapping and fumbles), `lev.MeasureStiffArm` (tacklers against a carrier with and without it), `lev.MeasureGame <matches> <seed>` (the computer against itself). They fill the tables in `docs/PHYSICS.md`. `lev.TraceRun` and `lev.TraceArms` record a drill to a file. A file name without a folder goes to `Saved\`.
+- Console commands: `lev.Lab game|body|football`, `lev.Shove <Ns> <degrees>` and `lev.Reset` (body lab only), `lev.Watch 1` (the computer plays both sides, from the next match: press R), `lev.Level 0..2` (how well the computer thinks: easy, normal, hard), `lev.Sound 0|1`, `lev.Replay 0|1`, `lev.Help 0..1` (the help the runner gets), and `lev.Muscle`, `lev.PressureGain`, `lev.HeightRate`, `lev.TrunkRate`, `lev.StepSeconds`, `lev.Reaction` for live tuning. They keep their values after Play stops, so put them back, or restart the editor, before running tests in it.
+- These measure and freeze the editor while they run: `lev.Measure` (shoves), `lev.MeasureRun` (running drills), `lev.MeasureWeave` (how long it stays up while changing direction all the time), `lev.MeasureAnswer` (how soon he answers a key), `lev.MeasureArms` (wrapping and fumbles), `lev.MeasureStiffArm` (tacklers against a carrier with and without it), `lev.MeasureGrips` (every hand that holds, while the computer plays), `lev.MeasureHits` (how hard and how long hits are), `lev.MeasureRise` (getting up), `lev.MeasureGame <matches> <seed>` (the computer against itself). They fill the tables in `docs/PHYSICS.md`. `lev.TraceRun`, `lev.TraceArms` and `lev.TraceRise` record a drill to a file. A file name without a folder goes to `Saved\`.
 - These take pictures without opening a window, for a game started with `-RenderOffscreen`: `lev.Portrait` (the athlete), `lev.FilmGame` (a carry of the computer against itself), `lev.FilmScreen` (the real screen, while pressing keys). Add `quit` at the end to close the program afterwards.
+- `lev.SaveSounds <folder>` writes every sound of the game to a file, to look at or listen to.
 - Taking a screenshot stalls the game for a moment, which makes the athlete react late. Use `slomo 0.15` while filming.
 
 ## Rules
@@ -52,6 +53,7 @@ With the editor open, Claude can compile, press Play, run tests and take screens
 - `Source/LeverageRules/`: the rules of one on one, without any body or actor. Depends on `Core` only
 - `Source/Leverage/`: actors. `Athlete*` (jointed body), `Football`, `OneOnOne*` (game mode, referee, computer player), `FootballPlayer` (old capsule), and the two labs
 - `Source/Leverage/Private/Look/`: the shape of the athlete and the ball, sculpted in code
+- `Source/Leverage/Private/Show/`: sound (made in code), replays and the screen of one on one. It listens and looks, and must never change a body
 - `Source/*/Private/Tests/`: automation tests, and the tools that measure, record and take pictures. All but `Leverage.Sim.*` and `Leverage.Rules.*` run real Chaos worlds
 - `docs/PHYSICS.md`: read before changing forces. It lists the known simplifications
 

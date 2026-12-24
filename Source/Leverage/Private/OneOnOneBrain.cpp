@@ -3,7 +3,6 @@
 
 namespace
 {
-	constexpr double ReactionSeconds = 0.2;
 	constexpr double ReachAheadSeconds = 0.35; // the arms start for the tackle this long before contact
 	constexpr double ArmsLengthM = 1.2;        // from body to body, where a stiff arm meets him
 	constexpr float StiffArmOften = 0.6f;
@@ -17,7 +16,8 @@ namespace
 	}
 }
 
-FOneOnOneBrain::FOneOnOneBrain(int32 Seed)
+FOneOnOneBrain::FOneOnOneBrain(int32 Seed, const FSkill& Skill)
+	: ReactionSeconds(Skill.ReactionSeconds)
 {
 	FRandomStream Random(Seed);
 	DriftSide = Random.FRand() < 0.5f ? -1 : 1;
@@ -27,7 +27,7 @@ FOneOnOneBrain::FOneOnOneBrain(int32 Seed)
 	Fake = Random.FRandRange(0.f, 0.7f);
 	bPowerRun = Random.FRand() < 0.15f;
 	Approach = Random.FRandRange(0.6f, 1.f);
-	Commit = Random.FRandRange(0.02f, 0.25f);
+	Commit = Random.FRandRange(0.02f, 0.25f) * Skill.Haste;
 	bStiffArm = Random.FRand() < StiffArmOften;
 	ArmAhead = Random.FRandRange(-0.1f, 0.5f);
 }

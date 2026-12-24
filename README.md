@@ -26,6 +26,12 @@ You are number 27. Carry the ball 20 yards to the gold line, then stop the compu
 | Without it: wrap up the runner (hold) | Left mouse | X / Square |
 | Get up again, unless somebody holds you down | Hold a direction | Hold the left stick |
 | New match | R | Menu |
+| Skip a replay | Any key | Any button |
+| Easy, normal or hard opponent, from the next carry | 1, 2, 3 | |
+| Sound on or off | M | |
+| Replays on or off | V | |
+
+The first carry waits on a page with the rules until you press a key. A level changes how soon the computer reacts and how early it goes for the tackle, never its body.
 
 With the ball: cut late, because the defender commits before reaching you. A stiff arm keeps a slow or glancing tackler off, on the side of your free arm only, which is your left. Meanwhile that hand cannot cover the ball. Get low when you cannot avoid the hit. On defense: go through the runner, and start wrapping just before you get there.
 

@@ -38,6 +38,20 @@ namespace
 		float Since = 0;
 		int32 Carries = -1;
 		AOneOnOneReferee::EPhase Before = AOneOnOneReferee::EPhase::Final;
+		float Waited = 0;
+
+		/** The game waits on its first page for a key. */
+		void Begin(APlayerController* Player, float DeltaSeconds)
+		{
+			constexpr float ReadSeconds = 1;
+			const bool bWaiting = Waited < ReadSeconds;
+			Waited += DeltaSeconds;
+			if (bWaiting && Waited >= ReadSeconds)
+			{
+				Player->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::Enter, IE_Pressed, 1.f));
+				Player->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::Enter, IE_Released, 0.f));
+			}
+		}
 
 		bool Tick(float DeltaSeconds)
 		{
@@ -52,6 +66,7 @@ namespace
 			{
 				return true;
 			}
+			Begin(Player, DeltaSeconds);
 			const AOneOnOneReferee::EPhase Now = Referee->GetPhase();
 			if (Now == AOneOnOneReferee::EPhase::Set && Before != Now)
 			{
