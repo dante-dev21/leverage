@@ -20,7 +20,7 @@
 
 **9. Both developers work through Claude.** The docs and tests are the shared memory between the two, so they must stay accurate. See [COLLABORATION](COLLABORATION.md).
 
-**10. GitHub hosts the repository,** private, with Git LFS for assets. Check LFS storage limits before adding large art.
+**10. GitHub hosts the repository,** public, with Git LFS for assets. Check LFS storage limits before adding large art. Never commit personal details, keys or paid marketplace assets.
 
 ## Open
 
