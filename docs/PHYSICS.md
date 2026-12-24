@@ -53,7 +53,7 @@ What comes of it. Measure again with `lev.MeasureRun 60` and `lev.MeasureWeave 6
 | Stops from full speed within | 2.1 to 2.7 m, but fell once of 4 | 2.3 to 2.5 m | 2.7 to 2.9 m |
 | Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction | 20 | 2 | 1 |
 | Fell in 16 drills with the pads down | 1 | 0 | 0 |
-| Falls while changing direction at random all the time | every 47 s | every 395 s | none in 200 s |
+| Falls while changing direction at random all the time | every 47 s | every 395 s, but every 96 s in another 40 tries | none in 200 s |
 
 How soon he answers a key at 60 fps, from `lev.MeasureAnswer 60`. The middle one of eight tries, in milliseconds after the key:
 
