@@ -465,4 +465,75 @@ bool FPadsTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPadsHardTest, "Leverage.Arms.HardHitsDoNotGoThrough", PhysicsTestFlags)
+bool FPadsHardTest::RunTest(const FString&)
+{
+	// How far two parts are inside each other, cm.
+	auto Overlap = [](const AAthlete& One, const AAthlete& Other, ESegment Mine, ESegment Theirs)
+	{
+		const FSegmentPlan& Plan = Segments()[Mine];
+		const FVector Half = Plan.Size * 0.5 * SimUnits::CmPerM;
+		const FCollisionShape Shape = Plan.bBox ? FCollisionShape::MakeBox(Half) : FCollisionShape::MakeCapsule(Half.X, Half.Z);
+		const UPrimitiveComponent* Part = One.GetPart(Mine);
+		FMTDResult Out;
+		return Other.GetPart(Theirs)->ComputePenetration(Out, Shape, Part->GetComponentLocation(), Part->GetComponentQuat()) ? static_cast<double>(Out.Distance) : 0.0;
+	};
+	for (const float Rate : FrameRates)
+	{
+		for (const double Mps : {10.0, 11.0, 12.0})
+		{
+			double Deepest = 0, DeepestOfAll = 0, Lost = 0;
+			int32 Through = 0, Missed = 0;
+			FString Which;
+			constexpr int32 Moments = 5;
+			for (int32 Moment = 0; Moment < Moments; ++Moment)
+			{
+				// Two who run at each other close in by up to 5 cm in one physics step, so these meet at different moments of it.
+				FPairField Pair(1.1 + 0.05 * Moment / Moments, 40, Rate);
+				for (TActorIterator<AStaticMeshActor> Floor(Pair.Field.World); Floor; ++Floor)
+				{
+					Floor->Destroy(); // in the air nothing else can push them, so together they have to keep their momentum
+				}
+				const FVector Way = Pair.Direction(0);
+				for (int32 Index = 0; Index < Count; ++Index)
+				{
+					const ESegment Part = static_cast<ESegment>(Index);
+					Pair.Tackler->GetPart(Part)->AddImpulse(Way * Mps / 2 * SimUnits::CmPerM * Pair.Tackler->GetPart(Part)->GetMass());
+					Pair.Runner->GetPart(Part)->AddImpulse(-Way * Mps / 2 * SimUnits::CmPerM * Pair.Runner->GetPart(Part)->GetMass());
+				}
+				double Nearest = UE_BIG_NUMBER, Deep = 0;
+				Pair.Run(0.3, [&]
+				{
+					Nearest = FMath::Min(Nearest, FVector::DotProduct(Pair.Runner->GetPart(Chest)->GetComponentLocation() - Pair.Tackler->GetPart(Chest)->GetComponentLocation(), Way));
+					Deep = FMath::Max(Deep, Overlap(*Pair.Tackler, *Pair.Runner, Chest, Chest));
+					for (const ESegment Mine : {Pelvis, Abdomen, Chest, Head, ThighL, ThighR, ShankL, ShankR})
+					{
+						for (const ESegment Theirs : {Pelvis, Abdomen, Chest, Head, ThighL, ThighR, ShankL, ShankR})
+						{
+							const double Each = Overlap(*Pair.Tackler, *Pair.Runner, Mine, Theirs);
+							if (Each > DeepestOfAll)
+							{
+								DeepestOfAll = Each;
+								Which = FString::Printf(TEXT("%s in %s"), Segments()[Mine].Name, Segments()[Theirs].Name);
+							}
+						}
+					}
+				});
+				Through += Nearest < 0;
+				Missed += Nearest > 30;
+				Deepest = FMath::Max(Deepest, Deep);
+				const FVector Kept = (Pair.Tackler->CentreOfMassVelocity() * Pair.Tackler->MassKg + Pair.Runner->CentreOfMassVelocity() * Pair.Runner->MassKg) * SimUnits::MPerCm;
+				Lost = FMath::Max(Lost, FVector::VectorPlaneProject(Kept, FVector::UpVector).Size());
+			}
+			AddInfo(FString::Printf(TEXT("%.0f fps, head on at %.0f m/s, %d moments of first touch: chests go through each other in %d, at most %.1f cm deep, any two padded parts at most %.1f cm (%s). Momentum that came from nowhere: at most %.1f of %.0f Ns"), Rate, Mps, Moments, Through, Deepest, DeepestOfAll, *Which, Lost, Mps / 2 * 100));
+			TestEqual(TEXT("The chests meet every time"), Missed, 0);
+			TestEqual(TEXT("They never go through each other"), Through, 0);
+			TestTrue(TEXT("The give stays about within 5 cm"), Deepest < 6);
+			TestTrue(TEXT("and that of every other part too"), DeepestOfAll < 6);
+			TestTrue(TEXT("Together they keep their momentum"), Lost < Mps / 2 * 100 * 0.02);
+		}
+	}
+	return true;
+}
+
 #endif
