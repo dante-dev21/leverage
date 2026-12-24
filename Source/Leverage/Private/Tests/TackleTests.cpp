@@ -1,4 +1,5 @@
 // What happens between the hit and the ground when a tackler means to wrap someone up.
+#include "ChaseDrill.h"
 #include "PairField.h"
 #include "SimUnits.h"
 #include "Components/PrimitiveComponent.h"
@@ -124,6 +125,33 @@ bool FTacklePassingTest::RunTest(const FString&)
 		}
 		AddInfo(FString::Printf(TEXT("%.0f fps: running past a standing man 65 to 80 cm beside him, before they touch his shoulders turn %.0f degrees towards him, and he held him for over 0.2 s in %d of %d tries"), Rate, Turn / Tries, Got, Tries));
 		TestTrue(TEXT("His shoulders turn to the man beside him"), Turn / Tries > 20); // 10 without
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTackleStrideTest, "Leverage.Arms.ShouldersStayWithTheStrideInAChase", PhysicsTestFlags)
+bool FTackleStrideTest::RunTest(const FString&)
+{
+	for (const float Rate : {30.f, 60.f, 120.f})
+	{
+		// The computer's defender comes from the side at a runner who does not wait for him. Turning to him early would cost him the speed he needs.
+		int32 Tries = 0, Down = 0;
+		double Twist = 0;
+		for (const double Side : {-2.5, 2.5})
+		{
+			for (const double Ahead : {3.5, 2.5})
+			{
+				for (const int32 Seed : {1, 7, 13, 19})
+				{
+					const FChaseDrill::FResult One = FChaseDrill::Run(Rate, Ahead, Side, Seed, false);
+					++Tries;
+					Down += One.bDown;
+					Twist += One.Twist;
+				}
+			}
+		}
+		AddInfo(FString::Printf(TEXT("%.0f fps: going after a runner from the side, his shoulders turn up to %.0f degrees against his hips before they touch, and he brings him down in %d of %d"), Rate, Twist / Tries, Down, Tries));
+		TestTrue(TEXT("His shoulders stay with his stride"), Twist / Tries < 16); // 22 to 24 when he turned to everyone he reached for
 	}
 	return true;
 }

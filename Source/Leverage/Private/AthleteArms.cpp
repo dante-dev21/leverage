@@ -42,6 +42,8 @@ namespace
 	constexpr double BeginAhead = 0.6;      // cosine from straight ahead, within which he begins to reach for someone
 	constexpr double StillBeside = -0.2;    // and within which he goes on, once he has begun
 	constexpr double TackleTurnDeg = 40;    // of the shoulders against the hips, as far as the back can turn
+	constexpr double PassesFrom = 0.85;     // cosine between where he faces and how the other one comes past him, from which he turns to him
+	constexpr double PassesFully = 0.97;    // and from which he turns as far as he can
 	constexpr double MeetSpeed = 60;       // cm/s
 	constexpr float MeetSeconds = 0.5f;    // how long the hands stay up
 	constexpr double CoverAt = 0.5;        // pad level from which a carrier puts both hands on the ball
@@ -217,8 +219,10 @@ void AAthlete::AimArm(int32 Side, const FVector& Hand, const FVector& ElbowSide,
 double AAthlete::TurnToTackle() const
 {
 	// Two who run past each other are side by side within a tenth of a second. Arms alone cannot reach there, so the shoulders turn with him.
+	// Someone who runs across in front of him, or away from him, has to be caught with the legs, and turned shoulders cost them their stride.
 	const FVector To = WrapTarget->Parts[Abdomen]->GetComponentLocation() - Parts[Pelvis]->GetComponentLocation();
-	const double Most = FMath::DegreesToRadians(TackleTurnDeg);
+	const double Passing = FVector::DotProduct((CentreOfMassVelocity() - WrapTarget->CentreOfMassVelocity()).GetSafeNormal2D(), Heading);
+	const double Most = FMath::DegreesToRadians(TackleTurnDeg) * FMath::GetMappedRangeValueClamped(FVector2D(PassesFrom, PassesFully), FVector2D(0, 1), Passing);
 	return FMath::Clamp(FMath::FindDeltaAngleRadians(Heading.HeadingAngle(), To.HeadingAngle()), -Most, Most);
 }
 
