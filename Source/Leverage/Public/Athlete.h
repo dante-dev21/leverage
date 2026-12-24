@@ -237,8 +237,8 @@ private:
 	FVector2D WantedAcceleration(const FVector2D& Velocity) const;
 	/** The push of lev.Push, which comes on top of what the legs do. Works out how hard it is now, and does it. */
 	void PushOn(const FSense& Body, float DeltaSeconds);
-	/** Until another athlete could touch him, if both go on as they do. */
-	double SecondsToMeeting() const;
+	/** Until another athlete could touch him, if both go on as they do, and which way that one is. */
+	double SecondsToMeeting(FVector2D& Towards) const;
 	/** Moves the gait on: which foot is down, which is in the air, and when that changes. */
 	void Stride(const FSense& Body, const FVector2D& Acceleration, float DeltaSeconds);
 	double SecondsToLanding(int32 Side) const;

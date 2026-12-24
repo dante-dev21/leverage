@@ -230,7 +230,7 @@ bool FRunQuickFeetTest::RunTest(const FString&)
 	// The switch lev.Push adds a push from nowhere. It has to be worth something, keep to its limit, and win nobody a tackle.
 	constexpr int32 Tries = 8;
 	constexpr double Never = 3;
-	constexpr double LimitN = 450;
+	constexpr double LimitN = 425;
 	IConsoleVariable* Push = IConsoleManager::Get().FindConsoleVariable(TEXT("lev.Push"));
 	const float Was = Push->GetFloat();
 	ON_SCOPE_EXIT { Push->Set(Was, ECVF_SetByConsole); };

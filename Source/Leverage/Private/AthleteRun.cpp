@@ -154,15 +154,17 @@ namespace
 	constexpr double HelpTiltNm = 500;      // against tipping
 	constexpr double HelpTurnNm = 200;
 	// Quick feet, lev.Push: a second push from nowhere, off unless the player turns it on. See docs/PHYSICS.md.
-	constexpr double QuickPushN = 450;      // at most, on 100 kg, the same for both players
+	constexpr double QuickPushN = 425;      // at most, on 100 kg, the same for both players
 	constexpr double PushToShare = 0.8;     // of the speed he wants, that it helps him to. His legs alone bring him further than that
 	constexpr double PushFromMps = 0.5;     // still to change, when it begins
 	constexpr double PushFullMps = 1.5;     // and when all of it is there
 	constexpr double PushRampSeconds = 0.03; // to come and to go
-	constexpr double PushSparesLegs = 0.3;  // of the push, that the legs do less. Legs that do all they can as well make him fall
+	constexpr double PushSparesLegs = 0.15; // of the push, that the legs do less. Legs that do all they can as well make him fall
 	constexpr double PushStanceShare = 1;   // of the next step on the ground, that the foot is placed for the push
 	constexpr double TouchM = 1;            // from middle to middle, when arms begin to reach
 	constexpr double PushFadeSeconds = 0.15; // before he could touch someone
+	constexpr double PushIntoFromSeconds = 1; // before that, when it stops driving him at the other one. To the side it goes on
+	constexpr double PushIntoToSeconds = 0.5;
 	constexpr double PushSlowMps = 2;       // slower than this, his legs cannot come round as fast as it would push him
 	constexpr double PushFastMps = 4;
 	constexpr double PushAstray = 0.7;      // so that much of it waits until he faces the way he wants to go
@@ -302,7 +304,7 @@ FVector2D AAthlete::WantedAcceleration(const FVector2D& Velocity) const
 	return Clamped(Acceleration, Share * Profile.CleatFriction * SimUnits::GravityMps2);
 }
 
-double AAthlete::SecondsToMeeting() const
+double AAthlete::SecondsToMeeting(FVector2D& Towards) const
 {
 	double Soonest = UE_BIG_NUMBER;
 	for (TActorIterator<AAthlete> It(GetWorld()); It; ++It)
@@ -311,7 +313,12 @@ double AAthlete::SecondsToMeeting() const
 		{
 			const FVector2D To = FVector2D(It->CentreOfMass() - CentreOfMass()) * SimUnits::MPerCm;
 			const double Closing = FVector2D(CentreOfMassVelocity() - It->CentreOfMassVelocity()) * SimUnits::MPerCm | To.GetSafeNormal();
-			Soonest = FMath::Min(Soonest, FMath::Max(0.0, To.Size() - TouchM) / FMath::Max(Closing, 0.1));
+			const double Seconds = FMath::Max(0.0, To.Size() - TouchM) / FMath::Max(Closing, 0.1);
+			if (Seconds < Soonest)
+			{
+				Soonest = Seconds;
+				Towards = To.GetSafeNormal();
+			}
 		}
 	}
 	return Soonest;
@@ -340,10 +347,15 @@ void AAthlete::PushOn(const FSense& Body, float DeltaSeconds)
 	const double Beyond = FMath::Min((Middle - Body.Foot[0]) | Aim, (Middle - Body.Foot[1]) | Aim) + FMath::Min(0.0, Velocity | Aim) * PushBackSeconds;
 	const double Tipped = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Parts[Chest]->GetUpVector() | FVector(RunLean, 1).GetSafeNormal(), -1.0, 1.0)));
 	const double Steady = (1 - FMath::SmoothStep(PushBeyondFromM, PushBeyondToM, Beyond)) * (1 - FMath::SmoothStep(PushTippedFromDeg, PushTippedToDeg, Tipped));
-	const double Free = FMath::Clamp(SecondsToMeeting() / PushFadeSeconds, 0.0, 1.0) * Steady * Faces;
+	FVector2D Towards = FVector2D::ZeroVector;
+	const double Meeting = SecondsToMeeting(Towards);
+	const double Free = FMath::Clamp(Meeting / PushFadeSeconds, 0.0, 1.0) * Steady * Faces;
 	const double Most = QuickPushN * Share / 100;
+	FVector2D Wish = Aim * (Most * Needed * Free);
+	// Nobody hits harder because of it.
+	Wish -= Towards * (FMath::Max(0.0, Wish | Towards) * (1 - FMath::SmoothStep(PushIntoToSeconds, PushIntoFromSeconds, Meeting)));
 	// It comes and goes within a moment, not from one frame to the next.
-	Pushing = Clamped(Pushing + Clamped(Aim * (Most * Needed * Free) - Pushing, Most * DeltaSeconds / PushRampSeconds), Most * Free);
+	Pushing = Clamped(Pushing + Clamped(Wish - Pushing, Most * DeltaSeconds / PushRampSeconds), Most * Free);
 	// Every part gets its share by weight, so that it does not tip him over. For the body it is as if the field sloped.
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
