@@ -20,7 +20,8 @@ struct FSegmentPlan
 	double BendMaxDeg;
 	double SideDeg;
 	double TurnDeg;
-	double StrengthNm;    // most torque the muscles can produce
+	double BendNm;        // most torque the muscles can produce towards positive bending, and in every other direction
+	double UnbendNm;      // and towards negative bending
 	double StiffnessNm;   // torque per radian away from the target pose
 };
 
@@ -36,7 +37,14 @@ namespace BodyPlan
 
 	/**
 	 * Mass fractions follow the commonly used adult male segment data (de Leva, 1996).
-	 * Sizes, joint ranges and strengths are estimates to tune.
+	 * Leg and trunk strengths and the ankle range are rounded from published tests of young men. docs/PHYSICS.md lists them.
+	 * Sizes, the other joint ranges, arm and neck strengths and all stiffnesses are estimates to tune.
 	 */
 	LEVERAGESIM_API TConstArrayView<FSegmentPlan> Segments();
+
+	/**
+	 * The nearest a joint can come to a bend, going the short way round. An arm asked to reach a little past straight up
+	 * stays up, although plus and minus 180 degrees are far apart as numbers.
+	 */
+	LEVERAGESIM_API double NearestBendDeg(const FSegmentPlan& Segment, double WantedDeg);
 }

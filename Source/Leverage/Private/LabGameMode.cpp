@@ -93,11 +93,11 @@ void ALabGameMode::Tick(float DeltaSeconds)
 	}
 	if (PC->WasInputKeyJustPressed(EKeys::Tab))
 	{
-		LabField::OpenLab(this, TEXT("BodyLabGameMode"));
+		LabField::OpenLab(this, TEXT("OneOnOneGameMode"));
 		return;
 	}
 	const TCHAR* Stance = Runner->GetStance() == EStance::OnFeet ? TEXT("ON FEET") : Runner->GetStance() == EStance::Down ? TEXT("DOWN") : TEXT("GETTING UP");
 	ALabHud::Show(PC, FString::Printf(TEXT("%s    %.1f m/s    %s"), Stance, Runner->GetBody()->GetPhysicsLinearVelocity().Size2D() / 100.0, Runner->GetBall() ? TEXT("has ball") : TEXT("no ball")),
 		Runner->GetStance() == EStance::OnFeet ? FLinearColor::Green : FLinearColor(1.f, 0.45f, 0.1f),
-		TEXT("WASD: run   Ctrl: get low   Left mouse: wrap   Space: throw   R: reset   Tab: body lab"));
+		Runner->GetBall() ? TEXT("WASD: run   Ctrl: get low   Space: throw   R: reset   Tab: one on one") : TEXT("WASD: run   Ctrl: get low   Left mouse: wrap   R: reset   Tab: one on one"));
 }

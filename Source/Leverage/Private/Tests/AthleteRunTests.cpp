@@ -1,0 +1,264 @@
+#include "PairField.h"
+#include "SimUnits.h"
+#include "Components/PrimitiveComponent.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+using namespace BodyPlan;
+
+namespace
+{
+	constexpr float Rates[] = {30.f, 60.f, 120.f};
+
+	/**
+	 * Runs a drill facing several ways and asks for most of them to work. One start proves little: rounding alone, which can differ
+	 * between processors, decides whether a close call ends on the ground. At 30 fps he does fall more often (see docs/PHYSICS.md).
+	 */
+	bool MostlyWorks(float Rate, TFunctionRef<bool(float Yaw)> Drill)
+	{
+		const int32 Starts = Rate < 60 ? 8 : 4;
+		int32 Worked = 0;
+		for (int32 Start = 0; Start < Starts; ++Start)
+		{
+			Worked += Drill(130.f + Start * 360.f / Starts);
+		}
+		return Worked >= (Rate < 60 ? 4 : 3);
+	}
+
+	/** One athlete with the field to himself. */
+	struct FRunField
+	{
+		FTestField Field;
+		float Rate;
+		FRotator Facing;
+		AAthlete* Athlete;
+		double MostPushN = 0;
+		double MostLiftN = 0;
+		double MostTurnNm = 0;
+
+		FRunField(float InRate, float Yaw, double Wait) : Rate(InRate), Facing(0, Yaw, 0)
+		{
+			Athlete = Field.World->SpawnActor<AAthlete>(FVector(300, -200, 102.5), Facing);
+			Run(Wait);
+		}
+
+		FVector Direction(double Degrees) const { return FRotator(0, Facing.Yaw + Degrees, 0).Vector(); }
+		/** Speed over the ground in a direction, m/s. */
+		double Speed(double Degrees) const { return FVector::DotProduct(Athlete->CentreOfMassVelocity(), Direction(Degrees)) * SimUnits::MPerCm; }
+
+		void Run(double Seconds)
+		{
+			for (int32 Frame = 0; Frame < FMath::RoundToInt(Seconds * Rate); ++Frame)
+			{
+				Field.World->Tick(LEVELTICK_All, 1.f / Rate);
+				++GFrameCounter;
+				MostPushN = FMath::Max(MostPushN, Athlete->HelpForceN().Size2D());
+				MostLiftN = FMath::Max(MostLiftN, FMath::Abs(Athlete->HelpForceN().Z));
+				MostTurnNm = FMath::Max(MostTurnNm, Athlete->HelpTorqueNm().Size());
+			}
+		}
+	};
+
+	bool Touching(const AAthlete& One, const AAthlete& Other)
+	{
+		for (int32 Mine = 0; Mine < Count; ++Mine)
+		{
+			const UPrimitiveComponent* Part = Other.GetPart(static_cast<ESegment>(Mine));
+			for (int32 Theirs = 0; Theirs < Count; ++Theirs)
+			{
+				if (One.GetPart(static_cast<ESegment>(Theirs))->ComponentOverlapComponent(const_cast<UPrimitiveComponent*>(Part), Part->GetComponentLocation(), Part->GetComponentQuat(), FCollisionQueryParams()))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunStraightTest, "Leverage.Run.RunsCutsAndStops", PhysicsTestFlags)
+bool FRunStraightTest::RunTest(const FString&)
+{
+	for (const float Rate : Rates)
+	{
+		TestTrue(TEXT("Runs, cuts, stops and stays up"), MostlyWorks(Rate, [this, Rate](float Yaw)
+		{
+			FRunField Drill(Rate, Yaw, 1.3);
+			TestTrue(TEXT("No help for a body that stands"), Drill.MostPushN + Drill.MostLiftN + Drill.MostTurnNm == 0);
+			Drill.Athlete->Intent.Move = Drill.Direction(0);
+			Drill.Run(3);
+			const double Straight = Drill.Speed(0);
+			const double Sideways = Drill.Speed(90);
+			Drill.Athlete->Intent.Move = Drill.Direction(45);
+			Drill.Run(1.5);
+			const double Cut = Drill.Speed(45);
+			Drill.Athlete->Intent.Move = FVector::ZeroVector;
+			Drill.Run(3);
+			const double Stopped = Drill.Athlete->CentreOfMassVelocity().Size2D() * SimUnits::MPerCm;
+			const bool bUp = Drill.Athlete->IsUp();
+			AddInfo(FString::Printf(TEXT("%.0f fps: runs at %.1f m/s, %.1f m/s sideways, %.1f m/s after a cut, then stops to %.2f m/s, %s. Help up to %.0f N along, %.0f N up, %.0f N·m"), Rate, Straight, Sideways, Cut, Stopped, bUp ? TEXT("up") : TEXT("FELL"), Drill.MostPushN, Drill.MostLiftN, Drill.MostTurnNm));
+			TestTrue(TEXT("The help stays within its limits"), Drill.MostPushN < 401 && Drill.MostLiftN < 301 && Drill.MostTurnNm < 540);
+			return bUp && Straight > 4 && FMath::Abs(Sideways) < 0.8 && Cut > 3.5 && Stopped < 0.4;
+		}));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunLowTest, "Leverage.Run.StaysUpWhenLow", PhysicsTestFlags)
+bool FRunLowTest::RunTest(const FString&)
+{
+	for (const float Rate : Rates)
+	{
+		TestTrue(TEXT("Gets lower, and runs, cuts and stays up both ways"), MostlyWorks(Rate, [this, Rate](float Yaw)
+		{
+			double Hips[2];
+			bool bWorks = true;
+			for (const bool bLow : {false, true})
+			{
+				FRunField Drill(Rate, Yaw, 1.3);
+				Drill.Athlete->Intent.PadLevel = bLow ? 1.f : 0.f;
+				Drill.Run(1);
+				const double Standing = Drill.Athlete->GetPart(Pelvis)->GetComponentLocation().Z;
+				Drill.Athlete->Intent.Move = Drill.Direction(0);
+				Drill.Run(1.5);
+				Hips[bLow] = 0;
+				for (int32 Frame = 0; Frame < Rate; ++Frame)
+				{
+					Drill.Run(1 / Rate);
+					Hips[bLow] += Drill.Athlete->GetPart(Pelvis)->GetComponentLocation().Z / Rate;
+				}
+				const double Straight = Drill.Speed(0);
+				Drill.Athlete->Intent.Move = Drill.Direction(-60);
+				Drill.Run(1.5);
+				const double Cut = Drill.Speed(-60);
+				Drill.Athlete->Intent.Move = FVector::ZeroVector;
+				Drill.Run(2);
+				const bool bUp = Drill.Athlete->IsUp();
+				AddInfo(FString::Printf(TEXT("%.0f fps, %s: hips %.0f cm high standing and %.0f running, %.1f m/s, %.1f m/s after a cut, %s"), Rate, bLow ? TEXT("low") : TEXT("upright"), Standing, Hips[bLow], Straight, Cut, bUp ? TEXT("up") : TEXT("FELL")));
+				bWorks &= bUp && Straight > 2 && Cut > 2;
+			}
+			return bWorks && Hips[1] < Hips[0] - 5;
+		}));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunOverTest, "Leverage.Run.NoHelpOverAFallenPlayer", PhysicsTestFlags)
+bool FRunOverTest::RunTest(const FString&)
+{
+	for (const float Rate : Rates)
+	{
+		int32 Frames = 0;
+		int32 Helped = 0;
+		double Before = 0;
+		for (const double Aside : {-0.2, 0.0, 0.2})
+		{
+			FPairField Pair(5, 40, Rate, 0, Aside);
+			Pair.Run(1);
+			Pair.Tackler->Shove(Pair.Direction(0), 250);
+			Pair.Run(3);
+			TestFalse(TEXT("One lies on the ground"), Pair.Tackler->IsUp());
+			Pair.Runner->Intent.Move = Pair.Direction(180);
+			bool bTouched = false;
+			Pair.Run(2.5, [&]
+			{
+				const double Help = Pair.Runner->HelpForceN().Size() + Pair.Runner->HelpTorqueNm().Size();
+				// What a body feels in one frame it knows in the next.
+				Frames += bTouched;
+				Helped += bTouched && Help > 0;
+				Before = bTouched ? Before : FMath::Max(Before, Help);
+				bTouched = Touching(*Pair.Tackler, *Pair.Runner);
+			});
+		}
+		AddInfo(FString::Printf(TEXT("%.0f fps: %d frames in touch with someone lying down, helped in %d of them"), Rate, Frames, Helped));
+		TestTrue(TEXT("The runner trod on him"), Frames > Rate * 0.1);
+		TestTrue(TEXT("and was helped before that"), Before > 0);
+		TestEqual(TEXT("Frames with help while touching"), Helped, 0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTroddenTest, "Leverage.Run.TheRefereeSeesTheWholeFoot", PhysicsTestFlags)
+bool FTroddenTest::RunTest(const FString&)
+{
+	for (const float Rate : Rates)
+	{
+		// Along a line, the outer edge of a foot is what goes over it.
+		FRunField Drill(Rate, 0, 1);
+		Drill.Athlete->Intent.Move = Drill.Direction(0);
+		int32 Down = 0;
+		double Missed = 0;
+		TArray<FVector2D> OnGrass;
+		for (int32 Frame = 0; Frame < 3 * Rate; ++Frame)
+		{
+			Drill.Run(1 / Rate);
+			// What a body feels in one frame it knows in the next.
+			for (const FVector2D& Spot : OnGrass)
+			{
+				Missed = FMath::Max(Missed, FMath::Sqrt(Drill.Athlete->GetTrodden().ComputeSquaredDistanceToPoint(Spot)));
+			}
+			Down += OnGrass.Num();
+			OnGrass.Reset();
+			for (const ESegment Foot : {FootL, FootR})
+			{
+				const FVector Half = Segments()[Foot].Size * SimUnits::CmPerM * 0.5;
+				for (const FVector& Corner : {FVector(1, 1, -1), FVector(1, -1, -1), FVector(-1, 1, -1), FVector(-1, -1, -1)})
+				{
+					const FVector Spot = Drill.Athlete->GetPart(Foot)->GetComponentTransform().TransformPositionNoScale(Corner * Half);
+					if (Spot.Z < 0)
+					{
+						OnGrass.Add(FVector2D(Spot));
+					}
+				}
+			}
+		}
+		AddInfo(FString::Printf(TEXT("%.0f fps: %d corners of a foot on the grass, missed by at most %.1f cm"), Rate, Down, Missed));
+		TestTrue(TEXT("Feet came down"), Down > 10);
+		TestTrue(TEXT("All of the foot counts"), Missed < 1);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunNoHelpTest, "Leverage.Run.NoHelpInAHit", PhysicsTestFlags)
+bool FRunNoHelpTest::RunTest(const FString&)
+{
+	for (const float Rate : Rates)
+	{
+		FPairField Pair(9, 40, Rate, 0, 0.2);
+		Pair.HandBall();
+		Pair.Run(1);
+		Pair.Runner->Intent.Move = Pair.Direction(180);
+		Pair.Tackler->Intent.Move = Pair.Direction(0);
+		Pair.Tackler->Intent.bWrap = true;
+		int32 Frames = 0;
+		int32 Helped = 0;
+		double Before = 0;
+		bool bTouched = false;
+		Pair.Run(4, [&]
+		{
+			double Help = 0;
+			for (const AAthlete* One : {Pair.Runner, Pair.Tackler})
+			{
+				Help += One->HelpForceN().Size() + One->HelpTorqueNm().Size();
+			}
+			// What a body feels in one frame it knows in the next.
+			if (bTouched)
+			{
+				++Frames;
+				Helped += Help > 0;
+			}
+			else if (Frames == 0)
+			{
+				Before = FMath::Max(Before, Help);
+			}
+			bTouched = Pair.Tackler->IsWrapping() || Touching(*Pair.Tackler, *Pair.Runner);
+		});
+		AddInfo(FString::Printf(TEXT("%.0f fps: %d frames in touch, helped in %d of them"), Rate, Frames, Helped));
+		TestTrue(TEXT("They ran into each other"), Frames > Rate * 0.2);
+		TestTrue(TEXT("Both were helped on the way there"), Before > 0);
+		TestEqual(TEXT("Frames with help while touching"), Helped, 0);
+	}
+	return true;
+}
+
+#endif

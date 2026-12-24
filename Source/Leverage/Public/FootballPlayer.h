@@ -2,41 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
+#include "PlayerIntent.h"
 #include "FootballPlayer.generated.h"
 
 class AFootball;
 class UCapsuleComponent;
+class USpringArmComponent;
 class UPhysicsConstraintComponent;
 class UStaticMeshComponent;
-
-/** What a player is trying to do. Humans, AI and (later) the network all steer players only through this. */
-USTRUCT(BlueprintType)
-struct FPlayerIntent
-{
-	GENERATED_BODY()
-
-	/** World direction on the ground. Length 0 to 1 is effort. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) FVector Move = FVector::ZeroVector;
-	/** 0 is upright, 1 is as low as possible. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PadLevel = 0.f;
-	/** Reach for, and hold on to, the nearest opponent. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bWrap = false;
-};
-
-/** Physical attributes. These are ratings in real units: no hidden dice rolls. */
-USTRUCT(BlueprintType)
-struct FAthleteProfile
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float MassKg = 100.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float TopSpeedMps = 8.5f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float DriveForceN = 900.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float BalanceTorqueNm = 350.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float GripForceN = 1800.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float BallGripN = 350.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float CleatFriction = 1.f;
-};
 
 UENUM(BlueprintType)
 enum class EStance : uint8 { OnFeet, Down, GettingUp };
@@ -80,6 +53,10 @@ private:
 	void ApplyBalance();
 	void UpdateWrap();
 	void UpdateBall();
+	/** How much a hold on this player leaves their legs able to do, 0 to 1. */
+	void UpdateLegFreedom();
+	/** Height of a tackler's hold relative to the middle of this body, cm. */
+	double WrapHeightOn(const AFootballPlayer& Tackler) const;
 	void ReleaseWrap();
 	float TiltDeg() const;
 
@@ -90,6 +67,7 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Torso;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Head;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Legs;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> CameraArm;
 	UPROPERTY(EditAnywhere) FAthleteProfile Profile;
 	UPROPERTY() TObjectPtr<AFootballPlayer> WrapTarget;
 	UPROPERTY() TObjectPtr<UPhysicsConstraintComponent> BallHold;
@@ -99,6 +77,7 @@ private:
 	EStance Stance = EStance::OnFeet;
 	float StanceTime = 0.f;
 	bool bGrounded = false;
+	float LegFreedom = 1.f;
 	FVector FootForceN = FVector::ZeroVector;
 	double EngagedUntil = 0.0;
 	double NextWrapTime = 0.0;

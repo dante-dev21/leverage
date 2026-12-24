@@ -1,6 +1,8 @@
 #include "FootballPlayer.h"
+#include "BrokenLink.h"
 #include "BodyMechanics.h"
 #include "Football.h"
+#include "HumanControl.h"
 #include "SimUnits.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -36,6 +38,9 @@ namespace
 	constexpr float ArmStiffness = 15000.f; // N/m
 	constexpr float ArmDamping = 1200.f;    // N*s/m
 	constexpr float ArmSlipM = 0.45f;
+	// A hold at the middle of the body leaves the legs free. This far below it, m, only a shuffle is left.
+	constexpr double LegHoldM = 0.25;
+	constexpr double Shuffle = 0.25;
 }
 
 AFootballPlayer::AFootballPlayer()
@@ -72,15 +77,15 @@ AFootballPlayer::AFootballPlayer()
 	Head = MakeVisual(TEXT("Head"), Sphere.Object, FVector(4, 0, 60), FVector(0.28));
 	Legs = MakeVisual(TEXT("Legs"), Cylinder.Object, FVector(0, 0, -76), FVector(0.24, 0.36, 0.56)); // for looks only
 
-	USpringArmComponent* Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
-	Arm->SetupAttachment(Body);
-	Arm->SetUsingAbsoluteRotation(true); // the camera must not tumble with the player
-	Arm->SetRelativeRotation(FRotator(-22, 0, 0));
-	Arm->TargetArmLength = 700.f;
-	Arm->bDoCollisionTest = false;
-	Arm->bEnableCameraLag = true;
+	CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
+	CameraArm->SetupAttachment(Body);
+	CameraArm->SetUsingAbsoluteRotation(true); // the camera must not tumble with the player
+	CameraArm->SetRelativeRotation(FRotator(-22, 0, 0));
+	CameraArm->TargetArmLength = 700.f;
+	CameraArm->bDoCollisionTest = false;
+	CameraArm->bEnableCameraLag = true;
 	UCameraComponent* Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
-	Camera->SetupAttachment(Arm);
+	Camera->SetupAttachment(CameraArm);
 }
 
 void AFootballPlayer::BeginPlay()
@@ -114,6 +119,7 @@ void AFootballPlayer::Tick(float DeltaSeconds)
 	ReadHumanInput();
 	UpdateStance(DeltaSeconds);
 	UpdateWrap();
+	UpdateLegFreedom();
 	UpdateBall();
 	ApplyLegs();
 	ApplyBalance();
@@ -127,13 +133,7 @@ void AFootballPlayer::ReadHumanInput()
 	{
 		return;
 	}
-	auto Down = [PC](FKey Key) { return PC->IsInputKeyDown(Key) ? 1.f : 0.f; };
-	FVector Move(
-		Down(EKeys::W) - Down(EKeys::S) + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY),
-		Down(EKeys::D) - Down(EKeys::A) + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX), 0);
-	Intent.Move = Move.SizeSquared() < 0.02 ? FVector::ZeroVector : Move.GetClampedToMaxSize(1.0);
-	Intent.PadLevel = FMath::Max(Down(EKeys::LeftControl), PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis));
-	Intent.bWrap = PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Left);
+	Intent = HumanControl::Read(*PC, FRotator(0, CameraArm->GetRelativeRotation().Yaw, 0).RotateVector(HumanControl::Stick(*PC)));
 	if (PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom))
 	{
 		Throw(22.f, 28.f);
@@ -223,7 +223,7 @@ void AFootballPlayer::ApplyLegs()
 	const double Speed = GroundVel.Size();
 	if (Speed < 0.1 || FVector::DotProduct(Push, GroundVel) > 0)
 	{
-		Limit = FMath::Min(Limit, BodyMechanics::DriveForceAtSpeedN(Profile.DriveForceN, Speed, Profile.TopSpeedMps));
+		Limit = FMath::Min(Limit, BodyMechanics::DriveForceAtSpeedN(Profile.DriveForceN, Speed, Profile.TopSpeedMps) * LegFreedom);
 	}
 	if (WrapTarget || GetWorld()->GetTimeSeconds() < EngagedUntil)
 	{
@@ -253,7 +253,7 @@ void AFootballPlayer::ApplyBalance()
 	const FVector TiltError = TiltAxis.GetSafeNormal() * FMath::Atan2(TiltAxis.Size(), FVector::DotProduct(Up, TargetUp));
 	const FVector TiltSpin(Spin.X, Spin.Y, 0);
 	const FVector Torque = (TiltError * FMath::Square(BalanceFrequency) - TiltSpin * 2.0 * BalanceFrequency) * InertiaKgM2;
-	const double Strength = Profile.BalanceTorqueNm * (Stance == EStance::GettingUp ? 2.0 : 1.0);
+	const double Strength = Profile.BalanceTorqueNm * LegFreedom * (Stance == EStance::GettingUp ? 2.0 : 1.0);
 	Body->AddTorqueInRadians(Torque.GetClampedToMaxSize(Strength) * SimUnits::UETorquePerNm);
 
 	double Turn = -Spin.Z * 6.0;
@@ -264,6 +264,25 @@ void AFootballPlayer::ApplyBalance()
 	}
 	const double TurnTorque = FMath::Clamp(Turn * InertiaKgM2 * 0.3, -MaxTurnTorqueNm, MaxTurnTorqueNm);
 	Body->AddTorqueInRadians(FVector(0, 0, TurnTorque * SimUnits::UETorquePerNm));
+}
+
+void AFootballPlayer::UpdateLegFreedom()
+{
+	// Arms around the legs stop them from stepping, and stepping is how a player drives and keeps their balance.
+	LegFreedom = 1.f;
+	for (TActorIterator<AFootballPlayer> It(GetWorld()); It; ++It)
+	{
+		if (It->WrapTarget == this)
+		{
+			const double Below = -WrapHeightOn(**It) * SimUnits::MPerCm;
+			LegFreedom = FMath::Min(LegFreedom, FMath::Clamp(1.0 - Below / LegHoldM, Shuffle, 1.0));
+		}
+	}
+}
+
+double AFootballPlayer::WrapHeightOn(const AFootballPlayer& Tackler) const
+{
+	return Body->GetComponentTransform().TransformPosition(Tackler.WrapOnTarget).Z - Body->GetComponentLocation().Z;
 }
 
 void AFootballPlayer::ReleaseWrap()
@@ -295,7 +314,8 @@ void AFootballPlayer::UpdateWrap()
 		return;
 	}
 
-	if (!Intent.bWrap || Stance != EStance::OnFeet || GetWorld()->GetTimeSeconds() < NextWrapTime)
+	// One arm is holding the ball, so a carrier cannot wrap anyone up.
+	if (!Intent.bWrap || Ball || Stance != EStance::OnFeet || GetWorld()->GetTimeSeconds() < NextWrapTime)
 	{
 		return;
 	}
@@ -311,7 +331,9 @@ void AFootballPlayer::UpdateWrap()
 	}
 	if (WrapTarget)
 	{
-		const FVector Where = (GetActorLocation() + WrapTarget->GetActorLocation()) * 0.5;
+		// Hands close at the tackler's own height. A low wrap pulls below the runner's weight and takes their legs away.
+		FVector Where = (GetActorLocation() + WrapTarget->GetActorLocation()) * 0.5;
+		Where.Z = GetActorLocation().Z;
 		WrapOnSelf = Body->GetComponentTransform().InverseTransformPosition(Where);
 		WrapOnTarget = WrapTarget->Body->GetComponentTransform().InverseTransformPosition(Where);
 	}
@@ -374,7 +396,7 @@ void AFootballPlayer::UpdateBall()
 {
 	if (Ball)
 	{
-		if (BallHold && BallHold->IsBroken())
+		if (BallHold && HasBroken(*BallHold))
 		{
 			DropBall(); // fumble
 		}

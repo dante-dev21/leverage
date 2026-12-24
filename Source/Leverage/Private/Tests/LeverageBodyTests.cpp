@@ -33,6 +33,7 @@ bool FBodyStandsTest::RunTest(const FString&)
 	const double Height = Athlete->CentreOfMass().Z;
 	AddInfo(FString::Printf(TEXT("Centre of mass %.1f cm high (started %.1f), swayed %.2f cm in 5 s, weight %.1f cm from the middle of the feet"), Height, StartHeight, Sway, Athlete->BalanceError().Size() * 100));
 	TestTrue(TEXT("Still standing"), Athlete->IsUp() && Height > StartHeight - 6);
+	TestEqual(TEXT("Has no need to step"), Athlete->StepsTaken(), 0);
 	TestTrue(TEXT("Stands quietly"), Sway < 2);
 	TestTrue(TEXT("Weight is over the middle of the feet"), Athlete->BalanceError().Size() < 0.04);
 	return true;
@@ -41,22 +42,113 @@ bool FBodyStandsTest::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBodyShoveTest, "Leverage.Body.ShoveDecidesFall", PhysicsTestFlags)
 bool FBodyShoveTest::RunTest(const FString&)
 {
-	auto Shove = [this](float ImpulseNs, float Yaw)
+	double FeetMoved = 0;
+	int32 Steps = 0;
+	auto Shove = [this, &FeetMoved, &Steps](float ImpulseNs, float Yaw)
 	{
 		FTestField Field;
 		AAthlete* Athlete = StandAthlete(Field);
 		Field.Step(1.5f);
+		const FVector Feet[2] = {Athlete->GetPart(FootL)->GetComponentLocation(), Athlete->GetPart(FootR)->GetComponentLocation()};
 		Athlete->Shove(FRotator(0, Yaw, 0).Vector(), ImpulseNs);
 		double Worst = 0;
 		Field.Step(4, [&] { Worst = FMath::Max(Worst, Athlete->BalanceError().Size()); });
 		const double Height = Athlete->CentreOfMass().Z;
 		AddInfo(FString::Printf(TEXT("%.0f Ns at %.0f deg: %s, balance off by up to %.0f cm, ends %.0f cm high"), ImpulseNs, Yaw, Athlete->IsUp() ? TEXT("stayed up") : TEXT("fell"), Worst * 100, Height));
+		Steps = Athlete->StepsTaken();
+		FeetMoved = 0;
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			FeetMoved = FMath::Max(FeetMoved, FVector::Dist2D(Feet[Side], Athlete->GetPart(Side ? FootR : FootL)->GetComponentLocation()));
+		}
 		return Height;
 	};
 	for (const float Yaw : {0.f, 90.f, 180.f, 270.f})
 	{
 		TestTrue(TEXT("Rides out a light shove"), Shove(20, Yaw) > 90);
+		TestTrue(FString::Printf(TEXT("without moving its feet (%.0f cm)"), FeetMoved), FeetMoved < 10);
+		TestEqual(TEXT("or taking a step"), Steps, 0);
 		TestTrue(TEXT("Goes down from a hard shove"), Shove(200, Yaw) < 50);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBodyStepTest, "Leverage.Body.StepsCatchShove", PhysicsTestFlags)
+bool FBodyStepTest::RunTest(const FString&)
+{
+	auto Catch = [this](float ImpulseNs, float Yaw, float FramesPerSecond)
+	{
+		FTestField Field;
+		AAthlete* Athlete = StandAthlete(Field);
+		Field.Step(1.5f);
+		Athlete->Shove(FRotator(0, Yaw, 0).Vector(), ImpulseNs);
+		for (int32 Frame = 0; Frame < 4 * FramesPerSecond; ++Frame)
+		{
+			Field.World->Tick(LEVELTICK_All, 1.f / FramesPerSecond);
+			++GFrameCounter;
+		}
+		const FString What = FString::Printf(TEXT("%.0f Ns at %.0f deg, %.0f fps"), ImpulseNs, Yaw, FramesPerSecond);
+		AddInfo(FString::Printf(TEXT("%s: %s after %d steps"), *What, Athlete->IsUp() ? TEXT("stayed up") : TEXT("fell"), Athlete->StepsTaken()));
+		TestTrue(What + TEXT(" stays up"), Athlete->IsUp() && Athlete->CentreOfMass().Z > 80);
+		TestTrue(What + TEXT(" needs a step"), Athlete->StepsTaken() > 0);
+	};
+	for (const float Yaw : {0.f, 90.f, 180.f, 270.f})
+	{
+		Catch(50, Yaw, 60);
+		Catch(75, Yaw, 60);
+		Catch(60, Yaw, 30);
+		Catch(60, Yaw, 120);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBodyGatherTest, "Leverage.Body.FeetComeBackTogether", PhysicsTestFlags)
+bool FBodyGatherTest::RunTest(const FString&)
+{
+	for (const float Yaw : {90.f, 270.f})
+	{
+		FTestField Field;
+		AAthlete* Athlete = StandAthlete(Field);
+		Field.Step(1.5f);
+		Athlete->Shove(FRotator(0, Yaw, 0).Vector(), 60);
+		double Widest = 0;
+		auto Stance = [&] { return Athlete->GetPart(FootR)->GetComponentLocation() - Athlete->GetPart(FootL)->GetComponentLocation(); };
+		Field.Step(12, [&] { Widest = FMath::Max(Widest, Stance().Size2D()); });
+		const FVector End = Stance();
+		AddInfo(FString::Printf(TEXT("Shoved at %.0f deg: feet up to %.0f cm apart, then %.0f cm wide and %.0f cm staggered"), Yaw, Widest, End.Y, End.X));
+		TestTrue(TEXT("Stepped wide to catch itself"), Widest > 40);
+		TestTrue(TEXT("Ends in a normal stance"), Athlete->IsUp() && End.Y > 10 && End.Y < 35 && FMath::Abs(End.X) < 15);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBodyArmsTest, "Leverage.Body.ArmsReachOut", PhysicsTestFlags)
+bool FBodyArmsTest::RunTest(const FString&)
+{
+	// Facing another way and away from the origin, so that a mix-up between body and world directions shows.
+	const FRotator Facing(0, 130, 0);
+	auto Elbows = [&Facing](AAthlete* Athlete)
+	{
+		auto Out = [&](ESegment Forearm, double Side)
+		{
+			const FTransform Arm = Athlete->GetPart(Forearm)->GetComponentTransform();
+			const FVector Elbow = Arm.TransformPositionNoScale((Segments()[Forearm].Joint - Segments()[Forearm].Centre) * 100);
+			return FVector::DotProduct(Elbow - Athlete->GetPart(Chest)->GetComponentLocation(), Athlete->GetPart(Chest)->GetRightVector()) * Side;
+		};
+		return FMath::Min(Out(ForearmL, -1), Out(ForearmR, 1));
+	};
+	for (const float ImpulseNs : {60.f, 200.f})
+	{
+		FTestField Field;
+		AAthlete* Athlete = Field.World->SpawnActor<AAthlete>(FVector(700, -400, 102.5), Facing);
+		Field.Step(1.5f);
+		Athlete->Shove(Facing.Vector(), ImpulseNs);
+		Field.Step(0.6f);
+		const double Out = Elbows(Athlete);
+		AddInfo(FString::Printf(TEXT("%.0f Ns: the nearer elbow is %.0f cm out from the middle of the chest"), ImpulseNs, Out));
+		TestTrue(TEXT("Elbows go out to the sides, not into the body"), Out > 26);
+		Field.Step(3);
+		TestEqual(TEXT("Stays up or falls as it does anywhere else"), Athlete->IsUp(), ImpulseNs < 100);
 	}
 	return true;
 }

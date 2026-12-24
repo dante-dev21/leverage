@@ -116,6 +116,48 @@ bool FWrapTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLowWrapTest, "Leverage.Physics.LowWrapTakesTheLegs", PhysicsTestFlags)
+bool FLowWrapTest::RunTest(const FString&)
+{
+	auto Distance = [this](float PadLevel)
+	{
+		FPlayerField Field;
+		AFootballPlayer* Runner = Field.Player(0, 0);
+		AFootballPlayer* Tackler = Field.Player(-70, 0);
+		Tackler->Intent.PadLevel = PadLevel;
+		Field.Step(1);
+		Tackler->Intent.bWrap = true;
+		Field.Step(0.2f);
+		TestTrue(TEXT("Holds on"), Tackler->IsWrapping());
+		Runner->Intent.Move = FVector::ForwardVector;
+		Field.Step(2);
+		return Runner->GetActorLocation().X;
+	};
+	const double High = Distance(0);
+	const double Low = Distance(1);
+	AddInfo(FString::Printf(TEXT("2 s run: held high %.0f cm, held low %.0f cm"), High, Low));
+	TestTrue(TEXT("A low hold costs more ground"), Low < High * 0.75);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCapsuleFumbleTest, "Leverage.Physics.RippedBallIsLoose", PhysicsTestFlags)
+bool FCapsuleFumbleTest::RunTest(const FString&)
+{
+	FPlayerField Field;
+	AFootballPlayer* P = Field.Player(0, 0);
+	AFootball* Ball = Field.World->SpawnActor<AFootball>(FVector(0, 0, 400), FRotator::ZeroRotator);
+	Field.Step(1);
+	P->TakeBall(Ball);
+	Field.Step(1);
+	TestTrue(TEXT("Has it"), P->GetBall() == Ball && Ball->IsHeld());
+	// Far more than the grip, so that the hold breaks early in a frame.
+	Ball->GetBody()->AddForce(FVector(0, 1, 0.3) * 3 * FAthleteProfile().BallGripN * 100);
+	Field.Step(0.1f);
+	TestNull(TEXT("Knows that he lost it"), P->GetBall());
+	TestFalse(TEXT("The ball is anyone's"), Ball->IsHeld());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCarryAndThrowTest, "Leverage.Physics.CarryAndThrow", PhysicsTestFlags)
 bool FCarryAndThrowTest::RunTest(const FString&)
 {

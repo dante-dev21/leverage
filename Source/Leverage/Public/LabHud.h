@@ -4,7 +4,7 @@
 #include "GameFramework/HUD.h"
 #include "LabHud.generated.h"
 
-/** Plain text readout for the labs. */
+/** Plain text readout. */
 UCLASS()
 class LEVERAGE_API ALabHud : public AHUD
 {
@@ -13,10 +13,11 @@ class LEVERAGE_API ALabHud : public AHUD
 public:
 	virtual void DrawHUD() override;
 
-	static void Show(const APlayerController* Player, const FString& Status, const FLinearColor& StatusColor, const FString& Help);
+	static void Show(const APlayerController* Player, const FString& Status, const FLinearColor& StatusColor, const FString& Help, const FString& Banner = FString());
 
 private:
 	FString StatusText;
 	FString HelpText;
+	FString BannerText;
 	FLinearColor Color = FLinearColor::White;
 };

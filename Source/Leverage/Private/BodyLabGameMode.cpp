@@ -10,13 +10,15 @@
 
 namespace
 {
-	constexpr float LightShoveNs = 20.f; // about the most the body can absorb from the side without stepping
-	constexpr float HardShoveNs = 200.f;
+	constexpr float ShoveNs = 60.f;      // takes a step or two to catch
+	constexpr float HardShoveNs = 200.f; // too much for anyone
 
 	ABodyLabGameMode* FindLab()
 	{
 		const UWorld* World = LabField::RunningGame();
-		return World ? World->GetAuthGameMode<ABodyLabGameMode>() : nullptr;
+		ABodyLabGameMode* Lab = World ? World->GetAuthGameMode<ABodyLabGameMode>() : nullptr;
+		UE_CLOG(!Lab, LogTemp, Display, TEXT("This only works in the body lab. Open it with: lev.Lab body"));
+		return Lab;
 	}
 
 	FAutoConsoleCommand ShoveCommand(TEXT("lev.Shove"), TEXT("lev.Shove <newton seconds> <direction in degrees, 0 pushes forward>"),
@@ -25,7 +27,7 @@ namespace
 			const ABodyLabGameMode* Lab = FindLab();
 			if (Lab && Lab->GetAthlete())
 			{
-				const float Impulse = Args.Num() > 0 ? FCString::Atof(*Args[0]) : LightShoveNs;
+				const float Impulse = Args.Num() > 0 ? FCString::Atof(*Args[0]) : ShoveNs;
 				const float Yaw = Args.Num() > 1 ? FCString::Atof(*Args[1]) : 0.f;
 				Lab->GetAthlete()->Shove(FRotator(0, Yaw, 0).Vector(), Impulse);
 			}
@@ -84,7 +86,7 @@ void ABodyLabGameMode::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	const float Impulse = PC->IsInputKeyDown(EKeys::LeftShift) ? HardShoveNs : LightShoveNs;
+	const float Impulse = PC->IsInputKeyDown(EKeys::LeftShift) ? HardShoveNs : ShoveNs;
 	const TPair<FKey, FVector> Shoves[] = {
 		{EKeys::Up, FVector::ForwardVector}, {EKeys::Down, FVector::BackwardVector},
 		{EKeys::Right, FVector::RightVector}, {EKeys::Left, FVector::LeftVector}};
@@ -105,7 +107,7 @@ void ABodyLabGameMode::Tick(float DeltaSeconds)
 		return;
 	}
 	const FVector2D Off = Athlete->BalanceError() * 100;
-	ALabHud::Show(PC, FString::Printf(TEXT("%s    balance %+.0f cm forward, %+.0f cm right    %.0f fps"), Athlete->IsUp() ? TEXT("STANDING") : TEXT("FALLEN"), Off.X, Off.Y, 1.f / FMath::Max(DeltaSeconds, 0.001f)),
+	ALabHud::Show(PC, FString::Printf(TEXT("%s    balance %+.0f cm forward, %+.0f cm right    %d steps    %.0f fps"), !Athlete->IsUp() ? TEXT("FALLEN") : Athlete->IsStepping() ? TEXT("STEPPING") : TEXT("STANDING"), Off.X, Off.Y, Athlete->StepsTaken(), 1.f / FMath::Max(DeltaSeconds, 0.001f)),
 		Athlete->IsUp() ? FLinearColor::Green : FLinearColor(1.f, 0.45f, 0.1f),
 		TEXT("Arrows: shove   Shift+arrows: shove hard   R: stand up again   WASD + mouse: camera   Tab: football lab"));
 }
