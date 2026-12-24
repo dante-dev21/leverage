@@ -66,10 +66,10 @@ What comes of it. Measure again with `lev.MeasureRun 60` and `lev.MeasureWeave 6
 
 | | 30 fps | 60 fps | 120 fps |
 |---|---|---|---|
-| Top speed, of 12 runs each | 5.1 to 5.9 m/s, but fell twice | 5.6 to 6.0 m/s | 6.0 to 6.2 m/s |
+| Top speed, of 12 runs each | 5.1 to 5.8 m/s, but fell 4 times | 5.6 to 6.0 m/s | 6.0 to 6.2 m/s |
 | Reaches 4 m/s after | 0.9 to 1.0 s | 0.7 s | 0.7 s |
 | Turns 45 / 90 / 180 degrees at full speed in about | 0.5 / 1.1 / 1.4 s | 0.5 / 1.2 / 1.4 s | 0.5 / 1.2 / 1.4 s |
-| Stops from full speed within | 1.8 to 3.6 m, but fell once of 12 | 2.6 to 3.2 m | 2.6 to 2.9 m |
+| Stops from full speed within | 2.0 to 3.6 m | 2.6 to 3.2 m | 2.6 to 2.9 m |
 | Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction. Three rounds | 8, 15 and 12 | 2, 4 and 5 | 1, 3 and 2 |
 | Fell in 16 drills with the pads down. Three rounds | 0, 0 and 0 | 0, 0 and 0 | 0, 0 and 0 |
 | Falls while changing direction at random all the time | every 52 s | every 97 s, and every 197 s in another 40 tries | every 55 s |
