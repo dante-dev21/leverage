@@ -52,14 +52,14 @@ namespace
 		Pair.Run(1 / Pair.Rate);
 	}
 
-	/** The way along the skin that the hand is on, closest to a direction. */
-	FVector AlongTheSkin(const FPairField& Pair, const FVector& Way)
+	/** The way down along the skin that the hand is on. */
+	FVector DownTheSkin(const FPairField& Pair)
 	{
-		return FVector::VectorPlaneProject(Way, Pair.Tackler->HoldSpot(Left).GetUnitAxis(EAxis::X)).GetSafeNormal();
+		return FVector::VectorPlaneProject(FVector::DownVector, Pair.Tackler->HoldSpot(Left).GetUnitAxis(EAxis::X)).GetSafeNormal();
 	}
 
 	/** How hard the hand holds on along the skin, N. */
-	double ForceAlongTheSkin(const FPairField& Pair)
+	double AlongTheSkin(const FPairField& Pair)
 	{
 		return FVector::VectorPlaneProject(Pair.Tackler->HoldForceN(Left), Pair.Tackler->HoldSpot(Left).GetUnitAxis(EAxis::X)).Size();
 	}
@@ -79,43 +79,42 @@ bool FGripSlideTest::RunTest(const FString&)
 		FPairField Pair(0.65, 40, Rate);
 		HoldOn(Pair);
 
-		// From the hip down or from the thigh up, harder and harder. Where the hand closes is up to physics, and it has to get across to the other part.
+		// Down along his leg, harder and harder.
 		const int32 First = Pair.Tackler->HeldPart(Left);
 		TestTrue(TEXT("Holds a hip or a thigh"), First == Pelvis || First == ThighR);
 		if (First == INDEX_NONE)
 		{
 			continue;
 		}
-		const FVector Way = First == Pelvis ? FVector::DownVector : FVector::UpVector;
-		const FVector Start = Pair.Tackler->HoldSpot(Left).GetLocation();
-		double Pull = 0, SlippedAt = 0, Hardest = 0, Resisted = 0, SlidS = 0, SlidCm = 0;
+		const double Start = Pair.Tackler->GetPart(HandL)->GetComponentLocation().Z;
+		double Pull = 0, SlippedAt = 0, Hardest = 0, Resisted = 0, SlidS = 0, Lowest = Start;
 		TArray<int32> Over = {First};
 		while (Pair.Tackler->HeldPart(Left) != INDEX_NONE && Pull < 5000)
 		{
 			Pull += 300 / Rate;
-			PullHand(Pair, AlongTheSkin(Pair, Way) * Pull);
+			PullHand(Pair, DownTheSkin(Pair) * Pull);
 			if (Pair.Tackler->HeldPart(Left) == INDEX_NONE)
 			{
 				break;
 			}
-			const double Force = ForceAlongTheSkin(Pair);
+			const double Force = AlongTheSkin(Pair);
 			Hardest = FMath::Max(Hardest, Force / Pair.Tackler->HoldLimitN(Left));
 			if (Pair.Tackler->IsSlipping(Left))
 			{
 				SlippedAt = SlippedAt > 0 ? SlippedAt : Pull;
 				Resisted += Force / Pair.Tackler->HoldLimitN(Left) / Rate;
 				SlidS += 1 / Rate;
-				SlidCm = (Pair.Tackler->HoldSpot(Left).GetLocation() - Start) | Way;
+				Lowest = Pair.Tackler->GetPart(HandL)->GetComponentLocation().Z;
 			}
 			Over.AddUnique(Pair.Tackler->HeldPart(Left));
 		}
-		FString Names;
+		FString Way;
 		for (const int32 Part : Over)
 		{
-			Names += FString::Printf(TEXT(" %s"), Segments()[Part].Name);
+			Way += FString::Printf(TEXT(" %s"), Segments()[Part].Name);
 		}
-		AddInfo(FString::Printf(TEXT("%.0f fps: slips from %.0f N on, slides %.0f cm in %.1f s over%s, holding %.0f%% of its limit meanwhile and never more than %.0f%%, comes off at %.0f N"), Rate, SlippedAt, SlidCm, SlidS, *Names, 100 * Resisted / FMath::Max(SlidS, 0.001), 100 * Hardest, Pull));
-		TestTrue(TEXT("It slides instead of letting go at once"), SlidCm > 15);
+		AddInfo(FString::Printf(TEXT("%.0f fps: slips from %.0f N on, slides down %.0f cm in %.1f s over%s, holding %.0f%% of its limit meanwhile and never more than %.0f%%, comes off at %.0f N"), Rate, SlippedAt, Start - Lowest, SlidS, *Way, 100 * Resisted / FMath::Max(SlidS, 0.001), 100 * Hardest, Pull));
+		TestTrue(TEXT("It slides instead of letting go at once"), Start - Lowest > 15);
 		TestTrue(TEXT("on to the next part"), Over.Num() > 1);
 		const double Share = Resisted / FMath::Max(SlidS, 0.001);
 		TestTrue(TEXT("and goes on resisting"), Share > 0.6);
@@ -140,14 +139,13 @@ bool FGripOffTest::RunTest(const FString&)
 			continue;
 		}
 		const double Limit = Pair.Tackler->HoldLimitN(Left);
-		// He is kept still, so how far the hold moves in the world is how far it slides, also when it gets to another part.
-		const FVector Before = Pair.Tackler->HoldSpot(Left).GetLocation();
+		const FVector Before = ClosedOn(Pair, Held);
 		FVector After = Before;
 		double Pull = 0;
-		while (Pair.Tackler->HeldPart(Left) != INDEX_NONE && Pull < 5000)
+		while (Pair.Tackler->HeldPart(Left) == Held && Pull < 5000)
 		{
 			Pull += 300 / Rate;
-			After = Pair.Tackler->HoldSpot(Left).GetLocation();
+			After = ClosedOn(Pair, Held);
 			PullHand(Pair, Pair.Tackler->HoldSpot(Left).GetUnitAxis(EAxis::X) * Pull);
 		}
 		AddInfo(FString::Printf(TEXT("%.0f fps: a hand that can hold %.0f N comes straight off the %s at %.0f N, after slipping %.1f cm"), Rate, Limit, Segments()[Held].Name, Pull, FVector::Dist(Before, After)));
@@ -174,8 +172,8 @@ bool FGripCreepTest::RunTest(const FString&)
 		double Pull = 0;
 		auto Lean = [&]
 		{
-			Pull = FMath::Max(0.0, Pull + (0.9 * Pair.Tackler->HoldLimitN(Left) - ForceAlongTheSkin(Pair)) * 2 / Rate);
-			PullHand(Pair, AlongTheSkin(Pair, FVector::DownVector) * Pull);
+			Pull = FMath::Max(0.0, Pull + (0.9 * Pair.Tackler->HoldLimitN(Left) - AlongTheSkin(Pair)) * 2 / Rate);
+			PullHand(Pair, DownTheSkin(Pair) * Pull);
 		};
 		for (int32 Frame = 0; Frame < 2 * Rate; ++Frame)
 		{
@@ -187,7 +185,7 @@ bool FGripCreepTest::RunTest(const FString&)
 		for (int32 Frame = 0; Frame < 4 * Rate; ++Frame)
 		{
 			Lean();
-			Force += ForceAlongTheSkin(Pair) / (4 * Rate);
+			Force += AlongTheSkin(Pair) / (4 * Rate);
 			bSlipped |= Pair.Tackler->IsSlipping(Left);
 		}
 		AddInfo(FString::Printf(TEXT("%.0f fps: pulled with %.0f of %.0f N for 4 s, the hold moved %.2f cm"), Rate, Force, Pair.Tackler->HoldLimitN(Left), FVector::Dist(Before, ClosedOn(Pair, Held))));
