@@ -95,7 +95,7 @@ bool FRunStraightTest::RunTest(const FString&)
 			Drill.Athlete->Intent.Move = FVector::ZeroVector;
 			Drill.Run(3);
 			const double Stopped = Drill.Athlete->CentreOfMassVelocity().Size2D() * SimUnits::MPerCm;
-			const bool bUp = Drill.Athlete->IsUp();
+			const bool bUp = !Drill.Athlete->HasFallen();
 			AddInfo(FString::Printf(TEXT("%.0f fps: runs at %.1f m/s, %.1f m/s sideways, %.1f m/s after a cut, then stops to %.2f m/s, %s. Help up to %.0f N along, %.0f N up, %.0f N·m"), Rate, Straight, Sideways, Cut, Stopped, bUp ? TEXT("up") : TEXT("FELL"), Drill.MostPushN, Drill.MostLiftN, Drill.MostTurnNm));
 			TestTrue(TEXT("The help stays within its limits"), Drill.MostPushN < 401 && Drill.MostLiftN < 301 && Drill.MostTurnNm < 540);
 			return bUp && Straight > 4 && FMath::Abs(Sideways) < 0.8 && Cut > 3.5 && Stopped < 0.4;
@@ -133,7 +133,7 @@ bool FRunLowTest::RunTest(const FString&)
 				const double Cut = Drill.Speed(-60);
 				Drill.Athlete->Intent.Move = FVector::ZeroVector;
 				Drill.Run(2);
-				const bool bUp = Drill.Athlete->IsUp();
+				const bool bUp = !Drill.Athlete->HasFallen();
 				AddInfo(FString::Printf(TEXT("%.0f fps, %s: hips %.0f cm high standing and %.0f running, %.1f m/s, %.1f m/s after a cut, %s"), Rate, bLow ? TEXT("low") : TEXT("upright"), Standing, Hips[bLow], Straight, Cut, bUp ? TEXT("up") : TEXT("FELL")));
 				bWorks &= bUp && Straight > 2 && Cut > 2;
 			}

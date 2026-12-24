@@ -4,6 +4,7 @@
 #include "BallFlight.h"
 #include "BodyMechanics.h"
 #include "BodyPlan.h"
+#include "Support.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -51,6 +52,40 @@ bool FBodyMechanicsTest::RunTest(const FString&)
 	TestTrue(TEXT("Lower contact pushes harder"), Low > High * 2);
 	TestTrue(TEXT("A push never beats traction"), BodyMechanics::MaxSustainedPushN(100, 5, 0.5, 0.8) <= 100 * 9.81 * 0.8 + 0.01);
 	TestTrue(TEXT("Drive fades with speed"), BodyMechanics::DriveForceAtSpeedN(900, 8, 9) < BodyMechanics::DriveForceAtSpeedN(900, 2, 9));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSupportTest, "Leverage.Sim.Support", SimTestFlags)
+bool FSupportTest::RunTest(const FString&)
+{
+	// On all fours, a table of 1 m by 0.4 m.
+	Support::FContact Corners[4];
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		Corners[Index] = {FVector(Index & 1 ? 0.5 : -0.5, Index & 2 ? 0.2 : -0.2, -0.4), 0.5, 1000};
+	}
+	auto Total = [&] { return Corners[0].ForceN + Corners[1].ForceN + Corners[2].ForceN + Corners[3].ForceN; };
+	auto Turn = [&]
+	{
+		FVector Sum = FVector::ZeroVector;
+		for (const Support::FContact& Corner : Corners)
+		{
+			Sum += FVector::CrossProduct(Corner.Arm, Corner.ForceN);
+		}
+		return Sum;
+	};
+	Support::Share(Corners, FVector(0, 0, 1000), FVector::ZeroVector);
+	TestTrue(TEXT("Carries the weight"), FMath::Abs(Total().Z - 1000) < 30 && Turn().Size() < 10);
+	TestTrue(TEXT("Evenly"), FMath::Abs(Corners[0].ForceN.Z - Corners[3].ForceN.Z) < 10);
+	Support::Share(Corners, FVector(0, 0, 1000), FVector(0, -200, 0));
+	TestTrue(TEXT("Pushes harder in front to lift the chest"), Corners[1].ForceN.Z > Corners[0].ForceN.Z + 100 && Turn().Y < -170);
+	Support::Share(Corners, FVector(2000, 0, 1000), FVector(0, 0, 0));
+	bool bHonest = true;
+	for (const Support::FContact& Corner : Corners)
+	{
+		bHonest &= Corner.ForceN.Z >= 0 && Corner.ForceN.Z <= 1000 && Corner.ForceN.Size2D() <= 0.5 * Corner.ForceN.Z + 0.01;
+	}
+	TestTrue(TEXT("Never pulls, and never pushes harder to the side than it grips"), bHonest);
 	return true;
 }
 

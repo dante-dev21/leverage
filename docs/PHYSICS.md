@@ -16,7 +16,11 @@ Two bodies exist side by side. `AAthlete` is the realistic jointed body that pla
 
 **Getting low.** With the pads down, a standing body holds its hips 15 cm lower and bends its trunk forward.
 
-**Falling.** When the hips drop below 65 cm (50 cm for someone who got low on purpose) or tip past 60 degrees, it stops trying to stand. It bends its legs and reaches for the ground with its arms. Falling backwards it also curls up and tucks its chin. After two seconds it goes limp. It cannot get up yet.
+**Falling.** When the hips drop below 65 cm (50 cm for someone who got low on purpose) or tip past 60 degrees, it stops trying to stand. It bends its legs and reaches for the ground with its arms. Falling backwards it also curls up and tucks its chin. After two seconds it goes limp.
+
+**Getting up.** Someone who wants to go somewhere gets up again, in five parts. Lying on his back or side he puts a foot on the grass, pushes himself over with it and turns his trunk. On his front he brings his hands beside his chest and his knees under his hips, and pushes. Then he steps his feet under his weight, and stands up. Each part begins when the body is ready for it, and when one fails he goes back to an earlier one. Only his joints work, each within its strength: the push he wants is shared over the places where hands, knees and feet touch the grass, never more than they can press or grip there. Nothing else lifts him, and there is no help. It does not always work the first time. He does not try to stand while two hands hold him, or while he holds someone himself. For the rules he stays down for the rest of the play.
+
+How well it works, tried with falls that start standing or running, each with its own direction, shove and time on the ground, at 60 fps: 22 of 31 were on their feet within 5 s and stayed there, usually after 2 to 4.5 s. From the front it was 8 of 10, from the back 7 of 8, from the left side 5 of 7, from the right side 2 of 6. The settings were chosen with these same falls, so expect a little less. Not measured yet at 30 and 120 fps. Measure with `lev.MeasureRise 60 10` in the console, also at 30 and 120, and update this when the numbers change. `lev.TraceRise` records one of the falls to a file.
 
 **What it can take.** Shoves last 0.15 s and act on the chest. Each was tried at four different moments, in four directions, at 30, 60 and 120 fps. Measure again with `lev.Measure 60 20 30 50 80 90 110 130 200` in the console, also at 30 and 120, and update this table when the numbers change.
 
@@ -133,7 +137,8 @@ A low player leans further and pushes lower, so they win against an equal oppone
 | Running tops out near 6 m/s | Slower than a real ball carrier, who reaches 8 to 9 | A stronger, longer stride |
 | The ball's air forces are worked out once per frame | A throw flies a little differently at another frame rate | Working them out in every physics step |
 | The capsule player is one rigid shape | No arms, legs or bending. Tackles look like colliding posts | `AAthlete`, in the football lab too |
-| The athlete stays down | A fallen player is out of the play | Getting up |
+| Getting up is a fixed order of parts, and he does not step over or push off other players | It fails more often than a person's would, and always looks much the same | More ways to get up |
+| Held with two hands, he decides not to stand up | He never tries to tear himself loose from the ground | Trying, once a hold can slip |
 | Muscles reach full strength at once and at any speed | Quick moves are a little too strong. Real torque takes time to build and fades with speed | Limits on torque build-up and torque at speed |
 | One strength per joint for leaning sideways and turning | Sideways strength is the same as bending strength | A limit per axis |
 | The athlete thinks once per frame | Below 30 fps it reacts late and falls more easily | Control inside the physics step |
@@ -150,7 +155,7 @@ A low player leans further and pushes lower, so they win against an equal oppone
 
 ## Tests
 
-`Leverage.Body.*` checks the jointed athlete: it stands on its own legs, absorbs a 20 Ns shove from any side without a step, catches 50 to 75 Ns by stepping at 30, 60 and 120 fps, brings its feet back together afterwards, throws its arms outwards, goes down from 200 Ns, gets the same shove at any frame rate, and its knees and elbows never bend backwards.
+`Leverage.Body.*` checks the jointed athlete: it stands on its own legs, absorbs a 20 Ns shove from any side without a step, catches 50 to 75 Ns by stepping at 30, 60 and 120 fps, brings its feet back together afterwards, throws its arms outwards, goes down from 200 Ns, gets the same shove at any frame rate, and its knees and elbows never bend backwards. Knocked over in four directions it mostly gets up and runs on, without any help, and the referee still knows that it was down. It stays down when it does not want to go anywhere, or when two hands hold it, and it can take hold of someone again after getting up.
 
 `Leverage.Run.*` lets it run, cut and stop at 30, 60 and 120 fps, upright and low and facing several ways, and asks for it to stay up in at least three of four (half at 30 fps, where it falls more), checks that the help stays within its limits, and that there is none while two athletes touch.
 

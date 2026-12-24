@@ -23,6 +23,7 @@ You are number 27. Carry the ball 20 yards to the gold line, then stop the compu
 | Run | WASD | Left stick |
 | Get low, and cover the ball | Left Ctrl | Left trigger |
 | Wrap up the runner (hold) | Left mouse | X / Square |
+| Get up again, unless somebody holds you down | Hold a direction | Hold the left stick |
 | New match | R | Menu |
 
 With the ball: cut late, because the defender commits before reaching you. Get low when you cannot avoid the hit. On defense: go through the runner, and start wrapping just before you get there.
@@ -35,7 +36,7 @@ One jointed athlete to push around.
 |---|---|
 | Shove (it stumbles and recovers) | Arrow keys |
 | Shove hard (it goes down) | Shift + arrow keys |
-| Stand up again | R |
+| Start again on his feet | R |
 | Move the camera | WASD and mouse |
 
 ### Football lab

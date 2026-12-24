@@ -19,7 +19,7 @@ class UPrimitiveComponent;
  * Standing, stepping and falling, nothing holds the body up except its own legs pushing on the ground. When its weight is about
  * to leave its feet, it swings a leg to where it can catch itself. On the run it still needs a limited push and turn on its trunk
  * that do not come from its legs: see "The help" in docs/PHYSICS.md. There is none of it while two athletes touch.
- * The code is in five files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthleteArms.cpp and AthleteLook.cpp.
+ * The code is in six files: Athlete.cpp (parts, joints, muscles), AthleteLegs.cpp (standing and stepping), AthleteRun.cpp, AthleteArms.cpp, AthleteRise.cpp (falling and getting up) and AthleteLook.cpp.
  */
 UCLASS()
 class LEVERAGE_API AAthlete : public APawn
@@ -34,8 +34,10 @@ public:
 	/** Pushes the chest the way hands would: spread over a fraction of a second. */
 	void Shove(const FVector& Direction, float ImpulseNs);
 
-	/** False once balance is lost and the body is falling or down. */
+	/** False once balance is lost, until the body is back on its feet. */
 	bool IsUp() const { return bUp; }
+	/** True from the first fall on, also when the athlete is back on his feet. */
+	bool HasFallen() const { return bFallen; }
 	/** What a referee calls down: something other than a hand or a foot has touched the ground, or the body has lain on someone for a while. */
 	bool IsDown() const { return bTouchedDown || (!bUp && FallTime > LimpAfterSeconds * 0.5f); }
 	/** The ground this body has touched so far, with hands and feet too: from corner to corner, cm. */
@@ -121,8 +123,9 @@ private:
 	/**
 	 * Aims the muscles of one joint at a rotation relative to its parent, kept inside the joint's range.
 	 * Activation scales strength and stiffness. Damping is how strongly the joint resists moving, in seconds of stiffness.
+	 * Used is what TurnJoint already asks of the same muscles.
 	 */
-	void AimJoint(int32 Index, const FQuat& Relative, double Activation = 1, double Damping = DampingTime);
+	void AimJoint(int32 Index, const FQuat& Relative, double Activation = 1, double Damping = DampingTime, double UsedNm = 0);
 	void AimJoint(int32 Index, double BendDeg, double SideDeg, double Activation = 1);
 	::Balance::FLegPose SolveLeg(const FVector& Hip, const FVector& Ankle) const;
 	/** Poses a leg in the air so its ankle reaches a place. */
@@ -141,7 +144,8 @@ private:
 	/** Once steady in an awkward stance, shifts the weight onto one foot and brings the other beside it. */
 	void Gather(const FSense& Body, float DeltaSeconds);
 	void PoseUpright(const FSense& Body, float DeltaSeconds);
-	void PoseFall(float DeltaSeconds);
+	void PoseFall(const FSense& Body, float DeltaSeconds);
+	void PoseFallenArm(int32 Side);
 	void PoseArms(float DeltaSeconds);
 
 	/** Where another athlete is as a pair of arms sees it: distances along the ground, or along their body if they are lying down. */
@@ -190,6 +194,19 @@ private:
 	FVector DriveLeg(int32 Side, const FVector& PressureM, const FVector& WantedN, const FQuat& FootRotation, bool bApply, float DeltaSeconds);
 	FVector SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acceleration, float DeltaSeconds);
 
+	// Falling and getting up, in AthleteRise.cpp.
+	enum class ERise : uint8 { Lying, Planting, Rolling, Pushing, Stepping, Standing };
+	/** Wants to get up, and has his arms free for it. */
+	bool WantsUp() const;
+	/** More than one hand holds him. */
+	bool IsHeldFast() const;
+	void SetRise(ERise Next);
+	/** Works through the parts of getting up. The first two are TurnOver, from the back or the side onto the front. */
+	void Rise(const FSense& Body, float DeltaSeconds);
+	void TurnOver(const FSense& Body, float DeltaSeconds);
+	/** Turns a joint and holds it near a pose at the same time, both together within its strength. */
+	void Work(int32 Index, const FVector& TorqueNm, const FQuat& Relative, double Firmness, double Damping);
+
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPrimitiveComponent>> Parts;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPhysicsConstraintComponent>> Joints;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UAthleteSkin> Skin;
@@ -199,6 +216,7 @@ private:
 	FVector2D Balance = FVector2D::ZeroVector;
 	TArray<FShove> Shoves;
 	bool bUp = true;
+	bool bFallen = false;
 	bool bFellForward = false;
 	bool bTouchedDown = false;
 	FBox2D Trodden = FBox2D(ForceInit);
@@ -260,4 +278,14 @@ private:
 	FVector2D Placing = FVector2D::ZeroVector; // acceleration to put the next foot down for, m/s^2
 	FVector2D RunLean = FVector2D::ZeroVector;
 	float RideHeight = 1.f; // of the pelvis, m
+
+	// Getting up.
+	ERise Rising = ERise::Lying;
+	float RiseTime = 0.f;    // in this part of it
+	int32 RiseSide = 0;      // the side that leads: the shoulder that rolls over, the foot that comes under first
+	double RiseHeight = 0;   // of the pelvis, that the limbs work towards, m
+	double RiseTilt = 0;     // of the pelvis, rad
+	double RiseSpine = 0;    // how far the back is rounded, rad
+	FVector2D HandSpot[2] = {FVector2D::ZeroVector, FVector2D::ZeroVector};
+	bool bHandDown[2] = {false, false};
 };

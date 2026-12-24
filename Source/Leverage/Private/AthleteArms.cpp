@@ -429,11 +429,7 @@ void AAthlete::PoseArms(float DeltaSeconds)
 		}
 		else if (!bUp)
 		{
-			// Reach for the ground, then go limp.
-			const double Strength = bLimp ? 0.05 : 1.0;
-			AimJoint(UpperArms[Side], bFellForward ? -85 : 45, 30 * Outward[Side], Strength);
-			AimJoint(Forearms[Side], -30, 0, Strength);
-			AimJoint(Hands[Side], FQuat::Identity);
+			PoseFallenArm(Side);
 		}
 		else if (Meeting)
 		{
