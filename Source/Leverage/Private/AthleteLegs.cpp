@@ -229,6 +229,7 @@ void AAthlete::Think(float DeltaSeconds)
 	FSense Body = Sense();
 	HelpN = FVector::ZeroVector;
 	HelpNm = FVector::ZeroVector;
+	LegN = FVector::ZeroVector;
 	const FVector2D Forward(Heading);
 	const FVector2D Right(-Heading.Y, Heading.X);
 	const FVector2D FromMiddle = Body.Capture - (Body.Foot[0] + Body.Foot[1]) * 0.5;

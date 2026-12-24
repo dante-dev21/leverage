@@ -67,6 +67,7 @@ namespace
 
 	// Where the next foot lands
 	constexpr double PlaceMost = 0.5;       // m/s^2 of the wanted push that the foot is placed for. More looks bolder and falls more
+	constexpr double PlaceThrough = 3;      // the same for a tackler who has met his man. No help holds him up any more, but that man does
 	constexpr double PlaceBackM = 0.45;     // behind the body at most when speeding up
 	constexpr double TrackM = 0.09;         // of each foot from the middle
 	constexpr double ClosestM = -0.03;      // how far a foot may land across the line of its hip
@@ -103,6 +104,8 @@ namespace
 	constexpr double HelpLiftN = 300;
 	constexpr double HelpTiltNm = 500;      // against tipping
 	constexpr double HelpTurnNm = 200;
+	constexpr double LeanOnAhead = 0.5;     // cosine from straight ahead. Someone beside him is nothing to lean on
+	constexpr double LeanOnNm = 300;        // how far a tackler's push may go beyond what keeps him level, because he leans on the man he has met
 	constexpr double HelpSplit = 0.5;       // between helping the body stay level and helping it move
 	constexpr double TurnInertia = 2;       // of the body about its length, kg m^2
 
@@ -194,6 +197,11 @@ FVector2D AAthlete::WantedVelocity() const
 {
 	const double Effort = FMath::Min(1.0, Intent.Move.Size2D());
 	return Effort > 0.1 ? FVector2D(Intent.Move).GetSafeNormal() * FMath::Min<double>(Profile.TopSpeedMps, LegSpeedMps) * FMath::Pow(Effort, 0.75) * FMath::Lerp(1.0, LowSpeed, static_cast<double>(Intent.PadLevel)) : FVector2D::ZeroVector;
+}
+
+bool AAthlete::IsDrivingThrough() const
+{
+	return InTouch > 0.f && WrapTarget.IsValid() && FVector::DotProduct((WrapTarget->CentreOfMass() - CentreOfMass()).GetSafeNormal2D(), Heading) > LeanOnAhead;
 }
 
 void AAthlete::Judge(const FVector2D& Velocity, float DeltaSeconds)
@@ -319,7 +327,8 @@ void AAthlete::Stride(const FSense& Body, const FVector2D& Acceleration, float D
 	const FVector2D Drive = Acceleration.GetSafeNormal();
 	const double Planned = FMath::Clamp(StanceTravelM / FMath::Max(Speed, 0.1), ShortestStance, LongestStance);
 	const double Room = FMath::Max(0.0, PlaceBackM - FMath::Max(0.0, Velocity | Drive) * Planned * 0.5 - 0.03);
-	Placing = Clamped(Acceleration, FMath::Min(PlaceMost, FMath::Lerp(PlaceMost, Room / Fall, FMath::Clamp((Way | Drive) + 1, 0.0, 1.0))));
+	const double Most = IsDrivingThrough() ? PlaceThrough : PlaceMost;
+	Placing = Clamped(Acceleration, FMath::Min(Most, FMath::Lerp(Most, Room / Fall, FMath::Clamp((Way | Drive) + 1, 0.0, 1.0))));
 	StanceNext = Planned;
 	FlightSeconds = AirSeconds * FMath::Clamp(Speed / 4, 0.25, 1.0);
 	for (int32 Side = 0; Side < 2; ++Side)
@@ -525,8 +534,9 @@ void AAthlete::Drive(const FSense& Body, const FVector2D& Acceleration, const FV
 	const double HelpNow = InTouch > 0.f ? 0.0 : CVarHelp.GetValueOnGameThread();
 	const double Allowed = HelpNow * FMath::Min(1.0, Up / Weight) * (1 - Falling);
 	const double Most = HelpTiltNm * Allowed;
+	const double Leans = IsDrivingThrough() ? LeanOnNm : 0;
 	// What the legs cannot do while also keeping the trunk level is shared between help to stay level and help to move.
-	const FVector2D Along = Clamped(Through + Honest + Clamped((Extra - Honest) * HelpSplit, Most / Body.Height), GripUse * Up);
+	const FVector2D Along = Clamped(Through + Honest + Clamped((Extra - Honest) * HelpSplit, (Most + Leans) / Body.Height), GripUse * Up);
 	const FVector FootAt(Pressure, Body.Ground);
 	const FVector Push = DriveLeg(StanceSide, FootAt, FVector(Along, Up), Upright, false, DeltaSeconds);
 	const FVector2D Beside = FVector2D(Push) - Arm * (Push.Z / Body.Height);
@@ -547,7 +557,7 @@ void AAthlete::Drive(const FSense& Body, const FVector2D& Acceleration, const FV
 	// The heel comes up as the body passes over the foot.
 	const double Heel = FMath::DegreesToRadians(45) * FMath::Clamp((Past - 0.15) / 0.35, 0.0, 1.0);
 	const FQuat FootAim = FRotationMatrix::MakeFromXZ(FVector(Toe, 0), FVector::UpVector).ToQuat() * FQuat(FVector::RightVector, Heel);
-	DriveLeg(StanceSide, FootAt, Push, FootAim, true, DeltaSeconds);
+	LegN = DriveLeg(StanceSide, FootAt, Push, FootAim, true, DeltaSeconds);
 }
 
 FVector AAthlete::SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acceleration, float DeltaSeconds)
