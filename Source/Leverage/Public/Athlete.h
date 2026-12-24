@@ -177,6 +177,12 @@ private:
 	void StartRun(const FSense& Body);
 	void StopRun(const FSense& Body);
 	void Run(const FSense& Body, float DeltaSeconds);
+	/** Remembers where the parts of a foot below a height are, for the referee. */
+	void Tread(int32 Foot, double BelowCm);
+	/** How fast the player wants to go, and which way. m/s */
+	FVector2D WantedVelocity() const;
+	/** Works out how much he is turning or braking, and how much he is speeding up. */
+	void Judge(const FVector2D& Velocity);
 	void TurnHeading(const FVector2D& Velocity, float DeltaSeconds);
 	/** The change of speed the player wants, no more than muscle and grip allow. m/s^2 */
 	FVector2D WantedAcceleration(const FVector2D& Velocity) const;
@@ -246,6 +252,8 @@ private:
 
 	// Running.
 	bool bRunning = false;
+	double Cutting = 0;    // turning or braking, 0 to 1
+	double SpeedingUp = 0; // 0 to 1, and none while cutting
 	UPROPERTY() TArray<TObjectPtr<UPhysicsConstraintComponent>> PassLinks;
 	int32 StanceSide = INDEX_NONE; // the foot on the ground, if any
 	int32 LandSide = 0;            // the foot that lands next
