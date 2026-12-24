@@ -13,9 +13,13 @@ namespace
 {
 	constexpr double KeepSeconds = 4;
 	constexpr double LongestSeconds = 3.2; // on the screen
-	constexpr double AfterSeconds = 0.75;  // of what followed the marked moment
+	constexpr double LeadSeconds = 0.4;    // of what led up to the marked moment, at least
+	constexpr double AfterSeconds = 0.75;  // of what followed it
+	constexpr double DownSeconds = 0.2;    // of what followed the end of the play
+	constexpr double HalfSeconds = 0.75;   // after which a blow counts half as much
 	constexpr float Quick = 0.85f;         // speed on the way there and afterwards
 	constexpr float Slow = 0.38f;          // speed around the moment itself
+	constexpr float SlowEnough = 0.6f;     // the same when a long struggle has to fit in
 	constexpr double SlowFrom = -0.22;     // seconds from the moment
 	constexpr double SlowTo = 0.4;
 	constexpr double EaseSeconds = 0.18;
@@ -87,7 +91,8 @@ void AReplay::Record(const AAthlete* const (&Players)[2], const AFootball* Ball,
 
 void AReplay::Mark(const FVector& Where, float Weight)
 {
-	if (Weight > MarkedWeight)
+	// He may have shaken off a hard hit and gone down in a softer one later.
+	if (Weight > MarkedWeight * FMath::Pow(0.5, (Now - Marked) / HalfSeconds))
 	{
 		Marked = Now;
 		MarkedAt = Where;
@@ -95,20 +100,22 @@ void AReplay::Mark(const FVector& Where, float Weight)
 	}
 }
 
+void AReplay::End(const FVector& Where)
+{
+	Ended = Now;
+	EndedAt = Where;
+}
+
 void AReplay::Forget()
 {
 	Frames.Reset();
-	Marked = -1;
+	Marked = Ended = -1;
 	MarkedWeight = 0;
 }
 
-bool AReplay::Start(AAthlete* const (&Players)[2], AFootball* Ball)
+bool AReplay::FindStart()
 {
-	if (Frames.Num() < 2 || Marked < 0)
-	{
-		return false;
-	}
-	To = FMath::Min(Now, Marked + AfterSeconds);
+	To = FMath::Min(Now, FMath::Max(Marked + AfterSeconds, Ended + DownSeconds));
 	// Go back from the end for as long as there is time to show.
 	int32 First = Frames.Num() - 1;
 	for (double Shown = 0; First > 0 && Shown < LongestSeconds; --First)
@@ -117,6 +124,29 @@ bool AReplay::Start(AAthlete* const (&Players)[2], AFootball* Ball)
 		Shown += FMath::Max(0.0, Until - Frames[First - 1].Time) / Speed(Until);
 	}
 	Clock = Frames[First].Time;
+	return Clock <= Marked - LeadSeconds;
+}
+
+bool AReplay::Start(AAthlete* const (&Players)[2], AFootball* Ball)
+{
+	if (Frames.Num() < 2 || Marked < 0 || Ended < 0)
+	{
+		return false;
+	}
+	// Both the hit and the moment he is down belong in the picture. When they are far apart, that leaves less time for slow motion.
+	Slowest = Slow;
+	while (!FindStart() && Slowest < SlowEnough)
+	{
+		Slowest += 0.02f;
+	}
+	if (!FindStart())
+	{
+		// Too far apart, or the hit is no longer in the recording. How he went down says more than half of each.
+		Marked = Ended;
+		MarkedAt = EndedAt;
+		Slowest = Slow;
+		FindStart();
+	}
 	bPlaying = true;
 
 	AActor* const Real[3] = {Players[0], Players[1], Ball};
@@ -155,7 +185,7 @@ float AReplay::Speed(double Time) const
 	const double Since = Time - Marked;
 	const double In = FMath::SmoothStep(SlowFrom - EaseSeconds, SlowFrom, Since);
 	const double Out = 1 - FMath::SmoothStep(SlowTo, SlowTo + EaseSeconds, Since);
-	return FMath::Lerp(Quick, Slow, static_cast<float>(In * Out));
+	return FMath::Lerp(Quick, Slowest, static_cast<float>(In * Out));
 }
 
 bool AReplay::Advance(float DeltaSeconds)

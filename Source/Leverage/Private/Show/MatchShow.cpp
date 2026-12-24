@@ -164,7 +164,7 @@ void AMatchShow::Tick(float DeltaSeconds)
 			bReplayDue = false;
 			ReplayTime = 0;
 			AAthlete* const Both[2] = {Carrier(), Defender()};
-			if (Replay->Start(Both, Referee->GetBall()))
+			if (WantsReplays() && Replay->Start(Both, Referee->GetBall())) // they may have been turned off since the whistle
 			{
 				Referee->EndPhaseIn(UE_BIG_NUMBER);
 				if (Player)
@@ -221,6 +221,7 @@ void AMatchShow::BlowWhistle()
 	{
 		Replay->Mark(Ball, UE_BIG_NUMBER);
 	}
+	Replay->End(Ball);
 	bReplayDue = WantsReplays() && (Call == OneOnOne::ECall::Touchdown || Call == OneOnOne::ECall::Tackled || Call == OneOnOne::ECall::Fumble);
 }
 
@@ -253,9 +254,9 @@ void AMatchShow::Play(const FHit& Hit)
 		{
 			Sound->Play(ENoise::Helmet, Hit.Where, 0.6f * FMath::Sqrt(Hard));
 		}
-		Replay->Mark(Hit.Where, Hit.ImpulseNs);
-		if (Referee->GetPhase() == EPhase::Live)
+		if (Referee->GetPhase() == EPhase::Live) // bodies that come to rest after the whistle are heard, but the replay is not about them
 		{
+			Replay->Mark(Hit.Where, Hit.ImpulseNs);
 			Thrill = FMath::Max(Thrill, 0.7f * Hard);
 		}
 		break;

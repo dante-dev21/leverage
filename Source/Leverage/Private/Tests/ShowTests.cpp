@@ -1,13 +1,16 @@
 #include "Athlete.h"
 #include "Football.h"
 #include "OneOnOneReferee.h"
-#include "TestField.h"
+#include "PairField.h"
 #include "ToolFile.h"
+#include "Show/HitWatch.h"
 #include "Show/MatchShow.h"
 #include "Show/Replay.h"
 #include "Show/SoundCraft.h"
 #include "Components/SphereComponent.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/ScopeExit.h"
+#include "UObject/StrongObjectPtr.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -115,9 +118,92 @@ namespace
 		}
 	};
 
-	/** Seconds from the whistle to the next carry. */
-	float Pause(int32 Seed, bool bSkip)
+	/** The part of a path that is closest to a place. */
+	int32 Nearest(const TArray<FVector>& Path, const FVector& Place, double& Off)
 	{
+		int32 Best = 0;
+		Off = UE_BIG_NUMBER;
+		for (int32 Index = 0; Index + 1 < Path.Num(); ++Index)
+		{
+			const double Here = FMath::PointDistToSegment(Place, Path[Index], Path[Index + 1]);
+			if (Here < Off)
+			{
+				Off = Here;
+				Best = Index;
+			}
+		}
+		return Best;
+	}
+
+	/** Two athletes run past each other while a replay watches. Blows and the whistle are only said to have happened, so that their time is known. */
+	struct FReel
+	{
+		FPairField Pair{30, 0, 60, 0, 4};
+		AReplay* Replay = Pair.Field.World->SpawnActor<AReplay>();
+		TArray<FVector> Path; // of the runner's hips
+		TArray<double> Seen;  // what the pictures showed, in seconds from the whistle
+
+		FReel()
+		{
+			Pair.HandBall();
+			Pair.Runner->Intent.Move = Pair.Direction(180);
+			Pair.Tackler->Intent.Move = Pair.Direction(0);
+			Pair.Run(1);
+		}
+
+		void Run(double Seconds)
+		{
+			const AAthlete* const Both[2] = {Pair.Runner, Pair.Tackler};
+			Pair.Run(Seconds, [&]
+			{
+				Replay->Record(Both, Pair.Ball, 1.f / 60);
+				Path.Add(Pair.Runner->GetPart(BodyPlan::Pelvis)->GetComponentLocation());
+			});
+		}
+
+		void Hit(float Ns) { Replay->Mark(FVector(Ns, 0, 0), Ns); }
+
+		/** Blows the whistle, looks on for as long as the show does, and plays the replay. */
+		void WhistleAndWatch()
+		{
+			Replay->End(FVector::ZeroVector);
+			const int32 Whistle = Path.Num() - 1;
+			Run(0.7);
+			AAthlete* const Both[2] = {Pair.Runner, Pair.Tackler};
+			if (!Replay->Start(Both, Pair.Ball))
+			{
+				return;
+			}
+			do
+			{
+				double Off;
+				Seen.Add((Nearest(Path, Replay->GetPart(0, BodyPlan::Pelvis)->GetComponentLocation(), Off) - Whistle) / 60.0);
+				Replay->Advance(1.f / 60);
+			}
+			while (!Replay->IsOver());
+			Replay->Stop();
+		}
+
+		/** How many times longer than in reality the moments around this one were on the screen. */
+		double Slowed(double Time) const
+		{
+			constexpr double Around = 0.15;
+			return Seen.FilterByPredicate([Time](double Moment) { return FMath::Abs(Moment - Time) < Around; }).Num() / (2 * Around * 60);
+		}
+
+		FString Text() const { return Seen.IsEmpty() ? TEXT("no replay") : FString::Printf(TEXT("%d pictures, from %.2f to %.2f s after the whistle"), Seen.Num(), Seen[0], Seen.Last()); }
+	};
+
+	void SwitchReplays(bool bOn)
+	{
+		IConsoleManager::Get().FindConsoleVariable(TEXT("lev.Replay"))->Set(bOn, ECVF_SetByConsole);
+	}
+
+	/** Seconds from the whistle to the next carry. */
+	float Pause(int32 Seed, bool bSkip, float OffAfter = 0)
+	{
+		const bool bWanted = AMatchShow::WantsReplays();
+		ON_SCOPE_EXIT { SwitchReplays(bWanted); };
 		FTestField Field;
 		AOneOnOneReferee* Referee = Field.World->SpawnActor<AOneOnOneReferee>();
 		AMatchShow* Show = Field.World->SpawnActor<AMatchShow>();
@@ -128,6 +214,10 @@ namespace
 		{
 			Field.Step(1.f / 60);
 			Frames += Referee->GetPhase() == EPhase::Whistle;
+			if (OffAfter > 0 && Frames == FMath::RoundToInt(OffAfter * 60))
+			{
+				SwitchReplays(false);
+			}
 			if (bSkip && Show->IsReplaying())
 			{
 				Show->SkipReplay();
@@ -135,6 +225,72 @@ namespace
 		}
 		return Frames / 60.f;
 	}
+
+	/** Listens while the computer plays itself: how hard hits, falls and steps are, and how often one blow is reported twice. */
+	void MeasureShow(const TArray<FString>& Args)
+	{
+		constexpr double OneBlowSeconds = 0.1; // two reports closer together than this are one blow, which lasts about 0.07 s
+		constexpr float SettleSeconds = 0.7f;  // after the whistle the show still listens, until the replay
+		auto Number = [&Args](int32 Index, int32 Otherwise) { return Args.Num() > Index ? FCString::Atoi(*Args[Index]) : Otherwise; };
+		const int32 Rate = Number(2, 60);
+		const TCHAR* Names[3] = {TEXT("hits"), TEXT("falls"), TEXT("steps")};
+		TArray<float> Hard[3];
+		int32 Twice[3] = {};
+		int32 Carries = 0;
+		for (int32 Match = 0; Match < Number(0, 1); ++Match)
+		{
+			FTestField Field;
+			AOneOnOneReferee* Referee = Field.World->SpawnActor<AOneOnOneReferee>();
+			Referee->StartMatch(Number(1, 1) + Match);
+			const TStrongObjectPtr<UHitWatch> Watch(NewObject<UHitWatch>());
+			const AAthlete* Carrier = nullptr;
+			double Clock = 0;
+			float Settled = 0;
+			double Last[3][2];
+			for (int32 Frame = 0; Frame < Rate * 200 && Referee->GetPhase() != EPhase::Final; ++Frame)
+			{
+				const int32 Side = Referee->GetCarrierSide();
+				if (Referee->GetPlayer(Side) != Carrier)
+				{
+					Carrier = Referee->GetPlayer(Side);
+					Watch->Watch(Referee->GetPlayer(Side), Referee->GetPlayer(1 - Side));
+					Settled = 0;
+					Last[0][0] = Last[0][1] = Last[1][0] = Last[1][1] = Last[2][0] = Last[2][1] = -1;
+					++Carries;
+				}
+				Field.World->Tick(LEVELTICK_All, 1.f / Rate);
+				++GFrameCounter;
+				Clock += 1.0 / Rate;
+				Settled += Referee->GetPhase() == EPhase::Whistle ? 1.f / Rate : 0;
+				for (const FHit& Hit : Watch->Gather(1.f / Rate))
+				{
+					if (Settled > SettleSeconds)
+					{
+						continue;
+					}
+					const int32 Kind = static_cast<int32>(Hit.Kind);
+					double& Before = Last[Kind][Hit.bByCarrier ? 0 : 1];
+					Twice[Kind] += Before >= 0 && Clock - Before < OneBlowSeconds;
+					Before = Clock;
+					Hard[Kind].Add(Hit.ImpulseNs);
+				}
+			}
+		}
+		for (int32 Kind = 0; Kind < 3; ++Kind)
+		{
+			TArray<float>& All = Hard[Kind];
+			All.Sort();
+			auto Share = [&All](double Part) { return All.Num() > 0 ? All[FMath::FloorToInt((All.Num() - 1) * Part)] : 0.f; };
+			UE_LOG(LogTemp, Display, TEXT("MEASURE %d carries at %d fps: %d %s, half of them over %.0f Ns, one in ten over %.0f, the hardest %.0f. %d came less than %.1f s after another"),
+				Carries, Rate, All.Num(), Names[Kind], Share(0.5), Share(0.9), Share(1), Twice[Kind], OneBlowSeconds);
+		}
+		if (Args.Num() > 0 && Args.Last() == TEXT("quit"))
+		{
+			FPlatformMisc::RequestExit(true);
+		}
+	}
+
+	FAutoConsoleCommand MeasureShowCommand(TEXT("lev.MeasureShow"), TEXT("lev.MeasureShow <matches> <first seed> <fps> [quit]: how hard hits, falls and steps are while the computer plays itself, and how often one blow is heard twice."), FConsoleCommandWithArgsDelegate::CreateStatic(&MeasureShow));
 
 	FAutoConsoleCommand SaveCommand(TEXT("lev.SaveSounds"), TEXT("lev.SaveSounds <folder> [quit]: writes every sound of the game to a file of 32-bit numbers, to look at or listen to."), FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
 	{
@@ -223,6 +379,9 @@ bool FShortPauseTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("%.2f s from the whistle to the next carry with a replay, %.2f s when it is skipped"), Watched, Skipped));
 	TestTrue(TEXT("A replay does not hold the game up for long"), Watched > 2.5f && Watched < 4.1f);
 	TestTrue(TEXT("Skipping it is quicker than having none"), Skipped > 0 && Skipped < 1.f);
+	const float None = Pause(1, false, 0.2f);
+	AddInfo(FString::Printf(TEXT("%.2f s when replays are turned off just after the whistle"), None));
+	TestTrue(TEXT("Turning them off just after the whistle leaves the usual pause"), None > 1.9f && None < 2.2f);
 	return true;
 }
 
@@ -248,36 +407,177 @@ bool FReplayTest::RunTest(const FString&)
 	}
 	double Farthest = 0;
 	int32 Pictures = 0;
+	int32 First = 0;
 	int32 Last = 0;
 	bool bForwards = true;
 	bool bHidden = true;
 	while (Show->IsReplaying())
 	{
-		const FVector Copy = Show->GetReplay()->GetPart(0, BodyPlan::Head)->GetComponentLocation();
-		int32 Nearest = 0;
-		double Off = UE_BIG_NUMBER;
-		for (int32 Index = 0; Index + 1 < Path.Num(); ++Index)
-		{
-			const double Here = FMath::PointDistToSegment(Copy, Path[Index], Path[Index + 1]);
-			if (Here < Off)
-			{
-				Off = Here;
-				Nearest = Index;
-			}
-		}
+		double Off;
+		const int32 Here = Nearest(Path, Show->GetReplay()->GetPart(0, BodyPlan::Head)->GetComponentLocation(), Off);
 		Farthest = FMath::Max(Farthest, Off);
-		bForwards &= Nearest >= Last - 6; // lying still, he sways over the same place
-		Last = Nearest;
+		First = Pictures == 0 ? Here : First;
+		bForwards &= Here >= Last - 6; // lying still, he sways over the same place
+		Last = Here;
 		bHidden &= Referee->GetPlayer(0)->IsHidden() && Referee->GetPlayer(1)->IsHidden() && Referee->GetBall()->IsHidden();
 		++Pictures;
 		Field.Step(1.f / 60);
 	}
-	AddInfo(FString::Printf(TEXT("%d pictures, at most %.3f cm from where the head really was"), Pictures, Farthest));
+	AddInfo(FString::Printf(TEXT("%d pictures of %d frames, at most %.3f cm from where the head really was"), Pictures, Last - First, Farthest));
 	TestTrue(TEXT("The copy goes where the man went"), Farthest < 0.01);
 	TestTrue(TEXT("and in the same order"), bForwards);
 	TestTrue(TEXT("The real ones are out of sight meanwhile"), bHidden);
-	TestTrue(TEXT("It is slow motion of two seconds or so, not longer than planned"), Pictures > 60 * 2 && Pictures < 60 * 3.6);
+	TestTrue(TEXT("It is slow motion"), Pictures > 1.4 * (Last - First));
+	TestTrue(TEXT("of two seconds or so, not longer than planned"), Pictures > 60 * 2 && Pictures < 60 * 3.6);
 	TestFalse(TEXT("The next ones can be seen"), Referee->GetPlayer(0)->IsHidden());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReplayMomentTest, "Leverage.Show.ReplayFindsTheMoment", PhysicsTestFlags)
+bool FReplayMomentTest::RunTest(const FString&)
+{
+	constexpr double Slow = 1.4; // times longer than in reality
+	auto Check = [this](const TCHAR* What, const FReel& Reel, double Moment)
+	{
+		AddInfo(FString::Printf(TEXT("%s: %s, %.1f times slower at %.2f s"), What, *Reel.Text(), Reel.Slowed(Moment), Moment));
+		if (TestTrue(FString::Printf(TEXT("%s: there is a replay to look at"), What), Reel.Seen.Num() > 60 * 2 && Reel.Seen.Num() < 60 * 3.4))
+		{
+			TestTrue(FString::Printf(TEXT("%s: it is slow at the right moment"), What), Reel.Slowed(Moment) > Slow);
+			TestTrue(FString::Printf(TEXT("%s: it shows what led up to that"), What), Reel.Seen[0] < Moment - 0.35);
+			TestTrue(FString::Printf(TEXT("%s: it runs on until he is down"), What), Reel.Seen.Last() > 0.15);
+		}
+	};
+	{
+		FReel Reel;
+		Reel.Run(2);
+		Reel.Hit(100);
+		Reel.Run(0.5);
+		Reel.WhistleAndWatch();
+		Check(TEXT("a hit and he is down"), Reel, -0.5);
+	}
+	{
+		FReel Reel;
+		Reel.Run(2);
+		Reel.Hit(100);
+		Reel.Run(1.5);
+		Reel.Hit(45);
+		Reel.Run(0.4);
+		Reel.WhistleAndWatch();
+		Check(TEXT("a hard hit, an escape and a softer tackle"), Reel, -0.4);
+		TestTrue(TEXT("The softer tackle is the marked one"), Reel.Replay->MarkedPlace().X == 45);
+	}
+	{
+		FReel Reel;
+		Reel.Run(2);
+		Reel.Hit(100);
+		Reel.Run(0.3);
+		Reel.Hit(45);
+		Reel.Run(0.3);
+		Reel.WhistleAndWatch();
+		Check(TEXT("a hard hit and a softer one right after it"), Reel, -0.6);
+		TestTrue(TEXT("The hard hit stays the marked one"), Reel.Replay->MarkedPlace().X == 100);
+	}
+	{
+		FReel Reel;
+		Reel.Run(2);
+		Reel.Hit(100);
+		Reel.Run(1.5);
+		Reel.WhistleAndWatch();
+		Check(TEXT("a tackler who is dragged along"), Reel, -1.5);
+	}
+	{
+		FReel Reel;
+		Reel.Run(2);
+		Reel.Hit(100);
+		Reel.Run(5);
+		Reel.WhistleAndWatch();
+		Check(TEXT("a hit five seconds before the whistle"), Reel, 0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReplayOfTackleTest, "Leverage.Show.ReplayIsAboutTheTackle", PhysicsTestFlags)
+bool FReplayOfTackleTest::RunTest(const FString&)
+{
+	// Real tackles. After every whistle the tackler is thrown against the carrier once more, and the replay must not care.
+	FTestField Field;
+	AOneOnOneReferee* Referee = Field.World->SpawnActor<AOneOnOneReferee>();
+	AMatchShow* Show = Field.World->SpawnActor<AMatchShow>();
+	Show->Watch(Referee, nullptr);
+	Referee->StartMatch(1);
+	const TStrongObjectPtr<UHitWatch> Watch(NewObject<UHitWatch>()); // hears the same as the show
+	const AAthlete* Carrier = nullptr;
+	TArray<FVector> Path;   // of the carrier's head, until the replay
+	TArray<FVector> Places; // where they hit each other before the whistle, and where the ball was when it blew
+	float Hardest[2] = {};  // before and after the whistle
+	int32 Whistle = 0;      // where in the path a tackle was called
+	int32 Replays = 0;
+	int32 Harder = 0;
+	bool bWasPlaying = false;
+	FVector Shown = FVector::ZeroVector;
+	for (int32 Frame = 0; Frame < 60 * 150 && Referee->GetPhase() != EPhase::Final && Harder < 3; ++Frame)
+	{
+		const int32 Side = Referee->GetCarrierSide();
+		if (Referee->GetPlayer(Side) != Carrier)
+		{
+			Carrier = Referee->GetPlayer(Side);
+			Watch->Watch(Referee->GetPlayer(Side), Referee->GetPlayer(1 - Side));
+			Path.Reset();
+			Places.Reset();
+			Hardest[0] = Hardest[1] = 0;
+			Whistle = 0;
+		}
+		Field.Step(1.f / 60);
+		const bool bPlaying = Show->IsReplaying();
+		const bool bBegins = bPlaying && !bWasPlaying;
+		if (Whistle > 0 && bWasPlaying && !bPlaying)
+		{
+			double Off;
+			TestTrue(TEXT("The last picture is of the time after the whistle"), Nearest(Path, Shown, Off) >= Whistle && Off < 0.01);
+		}
+		bWasPlaying = bPlaying;
+		if (Referee->GetPlayer(Side) != Carrier)
+		{
+			continue; // the next carry has begun
+		}
+		if (bPlaying)
+		{
+			Shown = Show->GetReplay()->GetPart(0, BodyPlan::Head)->GetComponentLocation();
+		}
+		else
+		{
+			Path.Add(Carrier->GetPart(BodyPlan::Head)->GetComponentLocation());
+		}
+		const bool bLive = Referee->GetPhase() == EPhase::Live;
+		for (const FHit& Hit : Watch->Gather(1.f / 60))
+		{
+			if (Hit.Kind == FHit::EKind::Body && (!bPlaying || bBegins))
+			{
+				float& Most = Hardest[bLive ? 0 : 1];
+				Most = FMath::Max(Most, Hit.ImpulseNs);
+				if (bLive)
+				{
+					Places.Add(Hit.Where);
+				}
+			}
+		}
+		if (Whistle == 0 && Referee->GetCarry().GetCall() == OneOnOne::ECall::Tackled)
+		{
+			Whistle = Path.Num() - 1;
+			Places.Add(Referee->GetBall()->GetActorLocation());
+			AAthlete* Tackler = Referee->GetPlayer(1 - Side);
+			Tackler->Shove((Carrier->CentreOfMass() - Tackler->CentreOfMass()).GetSafeNormal(), 700);
+		}
+		if (Whistle > 0 && bBegins)
+		{
+			++Replays;
+			Harder += Hardest[1] > Hardest[0];
+			AddInfo(FString::Printf(TEXT("hits up to %.0f Ns before the whistle and up to %.0f after it"), Hardest[0], Hardest[1]));
+			TestTrue(TEXT("The marked moment was before the whistle, or the whistle itself"), Places.Contains(Show->GetReplay()->MarkedPlace()));
+		}
+	}
+	TestTrue(TEXT("There were replays of tackles"), Replays > 0);
+	TestTrue(TEXT("After some whistles they hit each other harder than before"), Harder > 0);
 	return true;
 }
 
