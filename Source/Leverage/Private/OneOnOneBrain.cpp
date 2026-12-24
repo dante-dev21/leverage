@@ -1,14 +1,12 @@
 #include "OneOnOneBrain.h"
 #include "OneOnOne.h"
-#include "HAL/IConsoleManager.h"
 
 namespace
 {
-	TAutoConsoleVariable<float> CVarArms(TEXT("lev.ArmOften"), 0.6f, TEXT("tune"));
-
 	constexpr double ReactionSeconds = 0.2;
 	constexpr double ReachAheadSeconds = 0.35; // the arms start for the tackle this long before contact
-	constexpr double ArmsLengthM = 1.2;
+	constexpr double ArmsLengthM = 1.2;        // from body to body, where a stiff arm meets him
+	constexpr float StiffArmOften = 0.6f;
 	constexpr double BoundsAheadSeconds = 0.4;
 	constexpr double BoundsM = 1.3;            // from the sideline, where a runner turns back in
 	constexpr double CutRoomM = 4.2;           // to the sideline, or the cut goes the other way
@@ -30,7 +28,7 @@ FOneOnOneBrain::FOneOnOneBrain(int32 Seed)
 	bPowerRun = Random.FRand() < 0.15f;
 	Approach = Random.FRandRange(0.6f, 1.f);
 	Commit = Random.FRandRange(0.02f, 0.25f);
-	bStiffArm = Random.FRand() < CVarArms.GetValueOnGameThread();
+	bStiffArm = Random.FRand() < StiffArmOften;
 	ArmAhead = Random.FRandRange(-0.1f, 0.5f);
 }
 

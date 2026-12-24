@@ -102,17 +102,12 @@ void AAthlete::BeginPlay()
 	UPhysicalMaterial* Pads = NewObject<UPhysicalMaterial>(this);
 	Pads->Friction = 0.5f;
 	Pads->Restitution = 0.05f;
-	UPhysicalMaterial* Gloves = NewObject<UPhysicalMaterial>(this);
-	Gloves->Friction = 1.2f; // sticky palms on cloth, an estimate
-	Gloves->Restitution = 0.05f;
-	Gloves->bOverrideFrictionCombineMode = true;
-	Gloves->FrictionCombineMode = EFrictionCombineMode::Max;
 
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		UPrimitiveComponent* Part = Parts[Index];
 		Part->SetMassOverrideInKg(NAME_None, MassKg * Plan[Index].MassFraction);
-		Part->SetPhysMaterialOverride(Index == FootL || Index == FootR ? Cleats : Index == HandL || Index == HandR ? Gloves : Pads);
+		Part->SetPhysMaterialOverride(Index == FootL || Index == FootR ? Cleats : Pads);
 		Part->SetNotifyRigidBodyCollision(true); // arms feel what they touch, and the referee sees what touches the ground
 		Part->BodyInstance.SetPositionSolverIterationCount(24);
 		Part->BodyInstance.SetVelocitySolverIterationCount(6);

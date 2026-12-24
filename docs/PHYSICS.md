@@ -67,7 +67,25 @@ The planted foot still slides at 0.6 to 1.1 m/s at full speed, and at half that 
 
 **Stiff arm.** `AthleteStiffArm.cpp`. While a carrier means to keep someone away, his free arm is drawn back until the nearest opponent is about to come within reach. Then it goes out straight at the middle of his chest, and the elbow locks. The muscles are tensed: six times as stiff as in a loose arm, but no stronger. All that keeps the two apart is the palm on the chest, the bones behind it and the carrier's feet, so he is pushed back as hard as he pushes. A strong hit folds the elbow. A tackler can also slide off the hand, go under it or take hold of the arm. Nothing tells his hands to miss. Standing still, the carrier turns his free shoulder ahead, which makes the arm longer. On the run he keeps his shoulders square, because turning them cost him his balance. The free hand cannot cover the ball meanwhile. The ball stays under the same arm, so the other side is open.
 
-Hands have gloves: more friction than pads, and a wrist that bends back 60 degrees so that the palm can meet what it pushes.
+What comes of it at 60 fps, ten tries each. Measure again with `lev.MeasureStiffArm 60 free` (also `front`, `ball`, `low` and `run`). First number without the stiff arm, second with it.
+
+| Tackler thrown at a standing carrier | Got hold, of 10 | Carrier went down, of 10 |
+|---|---|---|
+| Free side, 1 m/s | 10, 3 | 0, 1 |
+| Free side, 2 m/s | 10, 8 | 10, 9 |
+| Free side, 3 m/s | 10, 10 | 10, 10 |
+| Free side, 4 m/s | 10, 10 | 10, 9 |
+| Front, 1 m/s | 10, 10 | 1, 0 |
+| Front, 2 to 4 m/s | 10, 10 | 9 to 10, 9 to 10 |
+
+| Computer's defender against a runner, starting this far ahead of him and 2.5 m to the side | Got hold, of 10 | Carrier went down, of 10 | Carried, m |
+|---|---|---|---|
+| Free side, 2.0 m | 10, 3 | 10, 3 | 4.6, 12.7 |
+| Free side, 2.5 m | 10, 9 | 10, 8 | 5.1, 7.7 |
+| Free side, 3.5 m | 10, 10 | 10, 10 | 4.2, 4.0 |
+| Free side, 5.0 m | 10, 10 | 9, 10 | 5.2, 4.2 |
+
+So it saves him from a slow tackler and from one who comes at an angle from beside him, and not from one who comes straight at him. Someone who gets hold of the arm still pulls him in. At 30 fps it comes too late to help much.
 
 **Wrapping up.** While a player means to wrap, his arms go wide around the nearest opponent in front of him and close behind his back: around the waist, or around the hips and thighs when his pads are low. A hand or forearm closes only on what it has really touched and is still against, with half of the grip force each. It takes hold of an arm only when that arm has stopped it for a moment. Both arms then pull in with their own muscles. A hand that is pulled off needs half a second before it can close again. A tackler who falls hangs on, and for two seconds keeps reaching for the one he was already reaching for, whichever way he lands. After that he only keeps the hold he has.
 
