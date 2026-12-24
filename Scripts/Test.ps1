@@ -5,7 +5,7 @@ $root = (Resolve-Path "$PSScriptRoot\..").Path
 $report = Join-Path $root "Saved\TestReports\$Filter"
 if (Test-Path "$report\index.json") { Remove-Item "$report\index.json" }
 & "$ue\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$root\Leverage.uproject" "-ExecCmds=Automation RunTests $Filter;Quit" `
-    "-ReportExportPath=$report" "-abslog=$report\test.log" -unattended -nullrhi -nosplash -nosound -nop4 | Out-Null
+    "-ReportExportPath=$report" "-abslog=$report\test.log" "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" -unattended -nullrhi -nosplash -nosound -nop4 | Out-Null
 if (-not (Test-Path "$report\index.json")) { Write-Host "No report was written. See $report\test.log"; exit 1 }
 $result = [IO.File]::ReadAllText("$report\index.json") | ConvertFrom-Json
 foreach ($test in $result.tests) {

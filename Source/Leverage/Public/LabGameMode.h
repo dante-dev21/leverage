@@ -21,7 +21,6 @@ protected:
 	virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
 
 private:
-	void BuildField();
 	AFootballPlayer* SpawnPlayer(const FVector& Location, float Yaw, const struct FAthleteProfile& Profile, const FLinearColor& Jersey);
 
 	UPROPERTY() TObjectPtr<AFootballPlayer> Runner;

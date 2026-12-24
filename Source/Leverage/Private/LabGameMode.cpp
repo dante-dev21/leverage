@@ -1,30 +1,23 @@
 #include "LabGameMode.h"
 #include "Football.h"
 #include "FootballPlayer.h"
+#include "LabField.h"
+#include "LabHud.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/DirectionalLightComponent.h"
-#include "Components/SkyAtmosphereComponent.h"
-#include "Components/SkyLightComponent.h"
-#include "Components/StaticMeshComponent.h"
-#include "Engine/DirectionalLight.h"
-#include "Engine/Engine.h"
-#include "Engine/SkyLight.h"
-#include "Engine/StaticMesh.h"
-#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "Materials/MaterialInstanceDynamic.h"
 
 ALabGameMode::ALabGameMode()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	DefaultPawnClass = nullptr; // the lab spawns its own players
+	HUDClass = ALabHud::StaticClass();
 }
 
 void ALabGameMode::BeginPlay()
 {
 	Super::BeginPlay();
-	BuildField();
+	LabField::Build(GetWorld());
 
 	FAthleteProfile Corner;
 	Corner.MassKg = 85.f;
@@ -71,46 +64,6 @@ AFootballPlayer* ALabGameMode::SpawnPlayer(const FVector& Location, float Yaw, c
 	return Player;
 }
 
-void ALabGameMode::BuildField()
-{
-	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-	UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	auto Box = [&](const FVector& Centre, const FVector& SizeCm, const FLinearColor& Color, bool bSolid)
-	{
-		AStaticMeshActor* Actor = GetWorld()->SpawnActor<AStaticMeshActor>(Centre, FRotator::ZeroRotator);
-		UStaticMeshComponent* Mesh = Actor->GetStaticMeshComponent();
-		Mesh->SetMobility(EComponentMobility::Movable);
-		Mesh->SetStaticMesh(Cube);
-		Mesh->SetWorldScale3D(SizeCm / 100.0);
-		if (!bSolid)
-		{
-			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		}
-		if (UMaterialInstanceDynamic* Material = Mesh->CreateDynamicMaterialInstance(0, Paint))
-		{
-			Material->SetVectorParameterValue(TEXT("Color"), Color);
-		}
-	};
-
-	constexpr double Yard = 91.44;
-	Box(FVector(0, 0, -50), FVector(400 * Yard, 400 * Yard, 100), FLinearColor(0.03f, 0.12f, 0.035f), true);
-	for (int32 Line = -50; Line <= 50; Line += 5)
-	{
-		Box(FVector(Line * Yard, 0, 0), FVector(10, 53.3 * Yard, 4), FLinearColor(0.85f, 0.85f, 0.85f), false);
-	}
-
-	ADirectionalLight* Sun = GetWorld()->SpawnActor<ADirectionalLight>();
-	Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-	Sun->SetActorRotation(FRotator(-48, 35, 0)); // spawning with a rotation would add to the light's default tilt
-	Sun->GetLightComponent()->SetIntensity(8.f);
-	Cast<UDirectionalLightComponent>(Sun->GetLightComponent())->SetAtmosphereSunLight(true);
-	GetWorld()->SpawnActor<ASkyAtmosphere>();
-	ASkyLight* Sky = GetWorld()->SpawnActor<ASkyLight>();
-	Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-	Sky->GetLightComponent()->bRealTimeCapture = true;
-	Sky->GetLightComponent()->MarkRenderStateDirty();
-}
-
 void ALabGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -138,11 +91,13 @@ void ALabGameMode::Tick(float DeltaSeconds)
 	{
 		PC->ConsoleCommand(TEXT("RestartLevel"));
 	}
-	if (GEngine)
+	if (PC->WasInputKeyJustPressed(EKeys::Tab))
 	{
-		const TCHAR* Stance = Runner->GetStance() == EStance::OnFeet ? TEXT("on feet") : Runner->GetStance() == EStance::Down ? TEXT("DOWN") : TEXT("getting up");
-		GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::White, FString::Printf(TEXT("%.1f m/s  %s  %s"),
-			Runner->GetBody()->GetPhysicsLinearVelocity().Size2D() / 100.0, Stance, Runner->GetBall() ? TEXT("has ball") : TEXT("no ball")));
-		GEngine->AddOnScreenDebugMessage(2, 0.f, FColor::Silver, TEXT("WASD run | Ctrl get low | LMB wrap | Space throw | R reset"));
+		LabField::OpenLab(this, TEXT("BodyLabGameMode"));
+		return;
 	}
+	const TCHAR* Stance = Runner->GetStance() == EStance::OnFeet ? TEXT("ON FEET") : Runner->GetStance() == EStance::Down ? TEXT("DOWN") : TEXT("GETTING UP");
+	ALabHud::Show(PC, FString::Printf(TEXT("%s    %.1f m/s    %s"), Stance, Runner->GetBody()->GetPhysicsLinearVelocity().Size2D() / 100.0, Runner->GetBall() ? TEXT("has ball") : TEXT("no ball")),
+		Runner->GetStance() == EStance::OnFeet ? FLinearColor::Green : FLinearColor(1.f, 0.45f, 0.1f),
+		TEXT("WASD: run   Ctrl: get low   Left mouse: wrap   Space: throw   R: reset   Tab: body lab"));
 }
