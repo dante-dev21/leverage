@@ -23,7 +23,8 @@ namespace
 
 	constexpr float LookSeconds = 0.7f;   // at the real thing before the replay
 	constexpr float NoSkipSeconds = 0.3f; // for keys that were meant for the run
-	// The impulse of one frame that sounds and shakes as hard as it gets. Ten carries of the computer against itself went up to 100, 196 and 43.
+	// The impulse of one frame that sounds and shakes as hard as it gets. In 80 carries of the computer against itself at 60 fps (lev.MeasureShow 8 1 60)
+	// one in ten was over 83, 133 and 29, and the hardest had 221, 237 and 110. With more frames a second, each frame gets less of a blow.
 	constexpr float HardestBodyNs = 100.f;
 	constexpr float HardestFallNs = 200.f;
 	constexpr float HardestStepNs = 35.f;
@@ -164,7 +165,7 @@ void AMatchShow::Tick(float DeltaSeconds)
 			bReplayDue = false;
 			ReplayTime = 0;
 			AAthlete* const Both[2] = {Carrier(), Defender()};
-			if (Replay->Start(Both, Referee->GetBall()))
+			if (WantsReplays() && Replay->Start(Both, Referee->GetBall())) // they may have been turned off since the whistle
 			{
 				Referee->EndPhaseIn(UE_BIG_NUMBER);
 				if (Player)
@@ -221,6 +222,7 @@ void AMatchShow::BlowWhistle()
 	{
 		Replay->Mark(Ball, UE_BIG_NUMBER);
 	}
+	Replay->End(Ball);
 	bReplayDue = WantsReplays() && (Call == OneOnOne::ECall::Touchdown || Call == OneOnOne::ECall::Tackled || Call == OneOnOne::ECall::Fumble);
 }
 
@@ -253,7 +255,7 @@ void AMatchShow::Play(const FHit& Hit)
 		{
 			Sound->Play(ENoise::Helmet, Hit.Where, 0.6f * FMath::Sqrt(Hard));
 		}
-		Replay->Mark(Hit.Where, Hit.ImpulseNs);
+		Replay->Mark(Hit.Where, Hit.ImpulseNs, Hit.Ago);
 		if (Referee->GetPhase() == EPhase::Live)
 		{
 			Thrill = FMath::Max(Thrill, 0.7f * Hard);

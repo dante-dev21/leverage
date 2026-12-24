@@ -12,9 +12,10 @@ struct FHit
 	enum class EKind : uint8 { Body, Fall, Step }; // on each other, on the ground, with a foot
 	EKind Kind;
 	FVector Where; // cm
-	float ImpulseNs;
+	float ImpulseNs; // of the frame in which it was hardest
 	bool bHelmet = false;
 	bool bByCarrier = false;
+	float Ago = 0; // seconds since that frame
 };
 
 /** Listens to what two athletes touch and tells blows from contact that merely goes on. It never touches anything itself. */
@@ -26,7 +27,7 @@ class UHitWatch : public UObject
 public:
 	/** The first of them is the ball carrier. */
 	void Watch(AAthlete* Carrier, AAthlete* Defender);
-	/** What began in the last frame. Call it once a frame, after physics. */
+	/** The blows that have just stopped growing, and the feet that have just come down. Call it once a frame, after physics. */
 	TArray<FHit> Gather(float DeltaSeconds);
 
 private:
@@ -38,11 +39,16 @@ private:
 
 		void Add(const FVector& Impulse, const FVector& Where, bool bHelmet);
 	};
-	/** Tells a new blow from a push that goes on. */
+	/** Tells a new blow from a push that goes on. Pads spread a blow over several frames, so it is followed up to its hardest one. */
 	struct FBlow
 	{
+		FPush Hardest; // empty between blows
+		float Since = 0; // that, in seconds
 		float RecentNs = 0;
-		bool Begins(float ImpulseNs, float LeastNs, float DeltaSeconds);
+		float HeardNs = 0; // the last one that was reported
+		float SinceHeard = 0;
+		/** True when nothing harder is to be expected. */
+		bool Follow(const FPush& Push, float LeastNs, float DeltaSeconds);
 	};
 	struct FPlace
 	{
