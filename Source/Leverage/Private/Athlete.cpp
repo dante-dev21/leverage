@@ -240,15 +240,7 @@ void AAthlete::NotifyHit(UPrimitiveComponent* MyPart, AActor* Touched, UPrimitiv
 	if (bGround && bFoot)
 	{
 		// Physics names one point of the sole. All of it that lies on the grass counts.
-		const FVector Half = Segments()[Part].Size * SimUnits::CmPerM * 0.5;
-		for (int32 Corner = 0; Corner < 8; ++Corner)
-		{
-			const FVector Spot = MyPart->GetComponentTransform().TransformPositionNoScale(FVector(Corner & 1 ? Half.X : -Half.X, Corner & 2 ? Half.Y : -Half.Y, Corner & 4 ? Half.Z : -Half.Z));
-			if (Spot.Z < Location.Z + 1)
-			{
-				Trodden += FVector2D(Spot);
-			}
-		}
+		Tread(Part, Location.Z + 1);
 	}
 	if (bGround && !bFoot && Part != HandL && Part != HandR)
 	{
@@ -263,6 +255,19 @@ void AAthlete::NotifyHit(UPrimitiveComponent* MyPart, AActor* Touched, UPrimitiv
 		InTouch = Other->InTouch = InTouchSeconds;
 	}
 	FeelTouch(MyPart, Touched, TheirPart, Location);
+}
+
+void AAthlete::Tread(int32 Foot, double BelowCm)
+{
+	const FVector Half = Segments()[Foot].Size * SimUnits::CmPerM * 0.5;
+	for (int32 Corner = 0; Corner < 8; ++Corner)
+	{
+		const FVector Spot = Parts[Foot]->GetComponentTransform().TransformPositionNoScale(FVector(Corner & 1 ? Half.X : -Half.X, Corner & 2 ? Half.Y : -Half.Y, Corner & 4 ? Half.Z : -Half.Z));
+		if (Spot.Z < BelowCm)
+		{
+			Trodden += FVector2D(Spot);
+		}
+	}
 }
 
 void AAthlete::Tick(float DeltaSeconds)

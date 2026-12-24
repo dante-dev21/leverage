@@ -20,6 +20,11 @@ namespace
 	constexpr double LowSpeed = 0.65;       // of that with the pads all the way down
 	constexpr double SpeedSeconds = 0.25;   // to make up a difference in speed, if muscle and grip allow
 	constexpr double GripShare = 0.6;       // of the grip that running plans with
+	constexpr double CutGripShare = 0.7;    // when turning or braking
+	constexpr double StartGripShare = 0.85; // when speeding up
+	constexpr double SpeedUpMps = 3;        // still to go, when speeding up counts in full
+	constexpr double CutFromMps = 1;        // off to the side or too fast, when it starts to count as turning or braking
+	constexpr double CutFullMps = 3;        // and when it counts in full
 	constexpr double TurnRate = 6;          // of the heading, rad/s
 	constexpr double HeadingLead = 0.5;     // of the heading over the hips, rad
 	constexpr double SideOnDeg = 80;        // between facing and moving
@@ -40,6 +45,7 @@ namespace
 	constexpr double StanceTravelM = 0.95;  // how far the body passes over a foot
 	constexpr double AirSeconds = 0.12;     // between two steps
 	constexpr double ReachBackM = 0.6;      // from hip to ankle before the leg runs out
+	constexpr double StartReachM = 0.45;    // speeding up takes shorter, quicker steps, because a leg far behind pushes weakly
 	constexpr double ReachAsideM = 0.42;
 	constexpr double HangOn = 1.3;          // how much longer a foot may stay while the body is still sinking
 
@@ -52,6 +58,7 @@ namespace
 	constexpr double ShinNm = 50;           // lifts the toes, and so lets the heel press
 	constexpr double CalfNm = 190;
 	constexpr double LatePush = 0.7;        // how much more of the push comes late in the step than early
+	constexpr double StartLatePush = 0.2;   // when speeding up, where the hip has little to hold back
 	constexpr double PoseShare = 0.03;      // how firmly the pushing leg also keeps its shape
 	constexpr double PoseFirmness = 0.7;
 	constexpr double PoseDamping = 0.02;
@@ -62,6 +69,7 @@ namespace
 	constexpr double PlaceBackM = 0.45;     // behind the body at most when speeding up
 	constexpr double TrackM = 0.09;         // of each foot from the middle
 	constexpr double ClosestM = -0.03;      // how far a foot may land across the line of its hip
+	constexpr double CutClosestM = -0.2;    // when turning or braking. The inside foot has to cross under the body to push the right way
 	constexpr double LandLegM = 0.875;      // a leg lands a little bent
 	constexpr double PressM = 0.01;         // aims below the grass, so that it lands for sure
 	constexpr double SweepBack = 1;         // of the speed of the ground, on landing
@@ -181,11 +189,24 @@ bool AAthlete::WantsToRun(const FSense& Body) const
 	return Intent.Move.Size2D() > 0.1;
 }
 
-FVector2D AAthlete::WantedAcceleration(const FVector2D& Velocity) const
+FVector2D AAthlete::WantedVelocity() const
 {
 	const double Effort = FMath::Min(1.0, Intent.Move.Size2D());
-	const FVector2D Wanted = Effort > 0.1 ? FVector2D(Intent.Move).GetSafeNormal() * FMath::Min<double>(Profile.TopSpeedMps, LegSpeedMps) * FMath::Pow(Effort, 0.75) * FMath::Lerp(1.0, LowSpeed, static_cast<double>(Intent.PadLevel)) : FVector2D::ZeroVector;
-	FVector2D Acceleration = (Wanted - Velocity) / SpeedSeconds;
+	return Effort > 0.1 ? FVector2D(Intent.Move).GetSafeNormal() * FMath::Min<double>(Profile.TopSpeedMps, LegSpeedMps) * FMath::Pow(Effort, 0.75) * FMath::Lerp(1.0, LowSpeed, static_cast<double>(Intent.PadLevel)) : FVector2D::ZeroVector;
+}
+
+void AAthlete::Judge(const FVector2D& Velocity)
+{
+	const FVector2D Missing = WantedVelocity() - Velocity;
+	const double Ahead = Velocity.Size() < 0.5 ? Missing.Size() : FMath::Max(0.0, Missing | Velocity.GetSafeNormal());
+	const double Off = FMath::Sqrt(FMath::Max(0.0, Missing.SizeSquared() - Ahead * Ahead));
+	Cutting = FMath::GetMappedRangeValueClamped(FVector2D(CutFromMps, CutFullMps), FVector2D(0, 1), Off);
+	SpeedingUp = FMath::Min(1.0, Ahead / SpeedUpMps) * (1 - Cutting);
+}
+
+FVector2D AAthlete::WantedAcceleration(const FVector2D& Velocity) const
+{
+	FVector2D Acceleration = (WantedVelocity() - Velocity) / SpeedSeconds;
 	// Speeding up costs muscle. Slowing down and turning are limited by grip.
 	const FVector2D Way = Velocity.GetSafeNormal();
 	const double Ahead = Acceleration | Way;
@@ -194,7 +215,8 @@ FVector2D AAthlete::WantedAcceleration(const FVector2D& Velocity) const
 	{
 		Acceleration -= Way * (Ahead - Muscle);
 	}
-	return Clamped(Acceleration, GripShare * Profile.CleatFriction * SimUnits::GravityMps2);
+	const double Share = GripShare + (CutGripShare - GripShare) * Cutting + (StartGripShare - GripShare) * SpeedingUp;
+	return Clamped(Acceleration, Share * Profile.CleatFriction * SimUnits::GravityMps2);
 }
 
 void AAthlete::StartRun(const FSense& Body)
@@ -307,8 +329,9 @@ void AAthlete::Stride(const FSense& Body, const FVector2D& Acceleration, float D
 		// With the heel up a leg reaches far back. To the side it does not.
 		const FVector2D Toe = FVector2D(Parts[Feet[StanceSide]]->GetForwardVector()).GetSafeNormal();
 		const FVector2D Off = FVector2D(Hip) - FVector2D(Body.Ankle[StanceSide]);
-		const FVector2D Used((Off | Toe) / ReachBackM, (Off ^ Toe) / ReachAsideM);
-		const FVector2D Using((Velocity | Toe) / ReachBackM, (Velocity ^ Toe) / ReachAsideM);
+		const double ReachBack = FMath::Lerp(ReachBackM, StartReachM, SpeedingUp);
+		const FVector2D Used((Off | Toe) / ReachBack, (Off ^ Toe) / ReachAsideM);
+		const FVector2D Using((Velocity | Toe) / ReachBack, (Velocity ^ Toe) / ReachAsideM);
 		const double Leaving = Used | Using;
 		const double Fast = Using.SizeSquared();
 		// Someone who hardly moves does not run out of leg.
@@ -349,6 +372,12 @@ void AAthlete::Stride(const FSense& Body, const FVector2D& Acceleration, float D
 void AAthlete::Run(const FSense& Body, float DeltaSeconds)
 {
 	const FVector2D Velocity(Body.Velocity);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		// Physics tells of a landing foot a frame late, when it may have slid on already.
+		Tread(Feet[Side], Body.Ground * SimUnits::CmPerM);
+	}
+	Judge(Velocity);
 	TurnHeading(Velocity, DeltaSeconds);
 	const FVector2D Acceleration = WantedAcceleration(Velocity);
 	Stride(Body, Acceleration, DeltaSeconds);
@@ -483,7 +512,8 @@ void AAthlete::Drive(const FSense& Body, const FVector2D& Acceleration, const FV
 	const FVector2D Through = Arm * (Up / Body.Height);
 	Drift = (FVector2D(Body.Mass) - Body.Foot[StanceSide] + FVector2D(Body.Velocity) * (StanceSeconds * 0.5 - StanceTime)) * (SimUnits::GravityMps2 / Body.Height);
 	// The hip cannot pull hard on a foot that is still ahead, so most of the push comes late.
-	const FVector2D Extra = (Acceleration - Drift) * (Up / SimUnits::GravityMps2 * FMath::Lerp(1 - LatePush, 1 + LatePush, Progress));
+	const double Late = FMath::Lerp(LatePush, StartLatePush, SpeedingUp);
+	const FVector2D Extra = (Acceleration - Drift) * (Up / SimUnits::GravityMps2 * FMath::Lerp(1 - Late, 1 + Late, Progress));
 	const FVector2D Honest(-Level.Y / Body.Height, Level.X / Body.Height);
 	const double Falling = FMath::SmoothStep(FMath::DegreesToRadians(30.0), FMath::DegreesToRadians(55.0), Error.Size2D());
 	// No help against another athlete.
@@ -534,9 +564,9 @@ FVector AAthlete::SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acce
 	FVector2D Land = Then * (StanceNext * 0.5) - Placing * (Body.Height / SimUnits::GravityMps2) + Right * (TrackM * Outward[Side]);
 	Land += FVector2D(Body.Mass) - FVector2D(Hip); // from the hip
 	Land -= Forward * 0.05; // the middle of the foot is ahead of the ankle
-	// Legs do not cross.
+	// Legs do not cross, except in a cut.
 	const double Out = (Land | Right) * Outward[Side];
-	Land += Right * (Outward[Side] * FMath::Max(0.0, ClosestM - Out));
+	Land += Right * (Outward[Side] * FMath::Max(0.0, FMath::Lerp(ClosestM, CutClosestM, Cutting) - Out));
 	// Where the hip will be when the foot lands, falling freely for the last part.
 	const double Falling = FMath::Min(ToLand, FlightSeconds);
 	const double HipThen = StanceSide == INDEX_NONE ? Hip.Z + Body.Velocity.Z * Falling - 0.5 * SimUnits::GravityMps2 * Falling * Falling : Body.Ground + RideHeight - 0.04;

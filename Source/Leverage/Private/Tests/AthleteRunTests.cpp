@@ -104,6 +104,45 @@ bool FRunStraightTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunAnswerTest, "Leverage.Run.AnswersQuickly", PhysicsTestFlags)
+bool FRunAnswerTest::RunTest(const FString&)
+{
+	constexpr int32 Tries = 8;
+	constexpr double Never = 3;
+	for (const float Rate : Rates)
+	{
+		TArray<double> Start, Cut;
+		for (int32 Try = 0; Try < Tries; ++Try)
+		{
+			FRunField Drill(Rate, 130.f + Try * 360.f / Tries, 1.3);
+			auto SecondsUntil = [&](TFunctionRef<bool()> Done)
+			{
+				double Seconds = 0;
+				while (Seconds < Never && !Done())
+				{
+					Drill.Run(1 / Rate);
+					Seconds += 1 / Rate;
+				}
+				return Seconds;
+			};
+			Drill.Athlete->Intent.Move = Drill.Direction(0);
+			Start.Add(SecondsUntil([&] { return Drill.Speed(0) > 4; }));
+			// The key comes at another moment of the stride each time.
+			Drill.Run(1.5 + Try * 0.045);
+			const double Was = Drill.Speed(0);
+			Drill.Athlete->Intent.Move = Drill.Direction(90);
+			// Half of the way from running straight on to running just as fast to the side.
+			Cut.Add(SecondsUntil([&] { return Was - Drill.Speed(0) + Drill.Speed(90) > Was; }));
+		}
+		Start.Sort();
+		Cut.Sort();
+		AddInfo(FString::Printf(TEXT("%.0f fps: 4 m/s after %.2f s (%.2f to %.2f), half of a 90 degree cut after %.2f s (%.2f to %.2f)"), Rate, Start[Tries / 2], Start[0], Start.Last(), Cut[Tries / 2], Cut[0], Cut.Last()));
+		TestTrue(TEXT("Gets going quickly"), Start[Tries / 2] < 1);
+		TestTrue(TEXT("Cuts quickly"), Cut[Tries / 2] < 1.1);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunLowTest, "Leverage.Run.StaysUpWhenLow", PhysicsTestFlags)
 bool FRunLowTest::RunTest(const FString&)
 {

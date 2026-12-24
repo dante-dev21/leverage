@@ -47,7 +47,7 @@ It works best from the front and the back, and worst from the sides. Why it is s
 
 - *The plan.* From the wanted direction and effort comes a wanted acceleration. Speeding up is limited by muscle, which fades with speed. Turning and braking are limited by grip. The body turns to face where it is going, but never its back to where it is still moving.
 - *The foot on the ground* pushes. The push that would give the wanted acceleration, hold the hips at height and keep the trunk at its lean becomes torques in the hip, knee and ankle, never more than the weakest of the three can hold. The pressure stays under the foot. A second, weaker pull keeps the leg in shape, and it comes on top: see "What is still faked".
-- *The foot in the air* swings to where the body will be when it lands, and sweeps back to meet the ground. A real runner also lands far out to the side for a cut and far back to speed up. This one does so by a few centimetres only, because more made him fall. That is the main reason why he needs help in cuts and starts. The knee folds first and reaches out late, so the toes clear the grass. The hips sink into a hard cut so that the leg can reach further.
+- *The foot in the air* swings to where the body will be when it lands, and sweeps back to meet the ground. A real runner also lands far out to the side for a cut and far back to speed up. This one does so by a few centimetres only, because more made him fall. That is the main reason why he needs help in cuts and starts. In a cut the inside foot may land up to 20 cm across the line of its hip. Kept on its own side it came down on the wrong side of the body and pushed him the wrong way, which wasted a whole step. The knee folds first and reaches out late, so the toes clear the grass. The hips sink into a hard cut so that the leg can reach further.
 - *The trunk* is not one block. The hips go forward a little with each leg and the shoulders turn the other way, driven by how far apart the thighs are. Into a turn the shoulders go ahead of the hips. All of it gets smaller when he jogs, carries the ball, gets low, touches someone or is thrown off balance, and at 30 fps, where he answers too late for more.
 - *Free arms* swing with the leg on the other side, hardest when he sets off.
 - *Getting low* brings the hips down by about 10 cm, leans the trunk forward, takes the bounce out of the stride and costs a third of the speed.
@@ -64,13 +64,24 @@ What comes of it. Measure again with `lev.MeasureRun 60` and `lev.MeasureWeave 6
 
 | | 30 fps | 60 fps | 120 fps |
 |---|---|---|---|
-| Top speed | 5.1 to 5.7 m/s | 5.6 to 5.9 m/s | 6.0 to 6.1 m/s |
-| Reaches 4 m/s after | 1.2 to 1.4 s | 1.1 s | 1.1 s |
-| Turns 45 / 90 / 180 degrees at full speed in about | 0.6 / 1.3 / 1.6 s | 0.5 / 1.2 / 1.5 s | 0.4 / 1.2 / 1.4 s |
-| Stops from full speed within | 1.9 to 2.6 m | 1.7 to 2.6 m | 2.2 to 2.3 m |
-| Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction | 13 and 17 | 3 and 8 | 2 |
-| Fell in 16 drills with the pads down | 0 and 2 | 1 and 2 | 0 |
-| Falls while changing direction at random all the time | every 54 s, before the trunk moved | every 193 s | every 129 s, before the trunk moved |
+| Top speed | 5.6 to 5.7 m/s, but fell once of 4 | 5.6 to 6.0 m/s | 6.1 to 6.2 m/s |
+| Reaches 4 m/s after | 0.9 s | 0.7 s | 0.7 s |
+| Turns 45 / 90 / 180 degrees at full speed in about | 0.5 / 1.2 / 1.4 s | 0.5 / 1.0 / 1.4 s | 0.5 / 1.2 / 1.3 s |
+| Stops from full speed within | 2.1 to 2.7 m, but fell once of 4 | 2.3 to 2.5 m | 2.7 to 2.9 m |
+| Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction | 20 | 2 | 1 |
+| Fell in 16 drills with the pads down | 1 | 0 | 0 |
+| Falls while changing direction at random all the time | every 47 s | every 395 s, but every 96 s in another 40 tries | none in 200 s |
+
+How soon he answers a key at 60 fps, from `lev.MeasureAnswer 60`. The middle one of eight tries, in milliseconds after the key:
+
+| | 1 m/s changed | Half done | Nearly done |
+|---|---|---|---|
+| Cut 45 degrees | 217 | 500 | 967 |
+| Cut 90 degrees | 233 | 833 | 1650 |
+| Turn back | 167 | 950 | 2100 |
+| Stop | 150 | 450 | 867 |
+
+What made him slow was mostly his legs, not a delay: a long last push with the leg far behind, where only the toes still press, and the inside foot landing on the wrong side in a cut. When speeding up he now takes shorter steps, pushes from early in the step, and plans with more of the grip. In a cut he plans with a little more grip. A 90 degree cut is still slow. Larger changes made him faster there, and made him fall.
 
 A change that should not matter at all moves the falls by two or three, so compare more than one run before believing a difference that small.
 
@@ -226,7 +237,7 @@ A low player leans further and pushes lower, so they win against an equal oppone
 
 `Leverage.Body.*` checks the jointed athlete: it stands on its own legs, absorbs a 20 Ns shove from any side without a step, catches 50 to 75 Ns by stepping at 30, 60 and 120 fps, brings its feet back together afterwards, throws its arms outwards, goes down from 200 Ns, gets the same shove at any frame rate, and its knees and elbows never bend backwards. Knocked over in four directions it gets up within 8 s and runs on in more than half of the tries (at 30 fps in a few), without any help, and the referee still knows that it was down. It stays down when it does not want to go anywhere, or when two hands hold it, and it can take hold of someone again after getting up.
 
-`Leverage.Run.*` lets it run, cut and stop at 30, 60 and 120 fps, upright and low and facing several ways, and asks for it to stay up in at least three of four (half at 30 fps, where it falls more), checks that the help stays within its limits, and that there is none while two athletes touch.
+`Leverage.Run.*` lets it run, cut and stop at 30, 60 and 120 fps, upright and low and facing several ways, and asks for it to stay up in at least three of four (half at 30 fps, where it falls more), checks that the help stays within its limits, and that there is none while two athletes touch. `Leverage.Run.AnswersQuickly` asks for 4 m/s within a second and for half of a 90 degree cut within 1.1 seconds, in the middle one of eight tries.
 
 `Leverage.Posture.*` checks at 30, 60 and 120 fps that the head answers a key within 0.11 s, before the shoulders and then the hips, that the shoulders and arms go against the legs, less when he jogs, that the gaze stays level, and that someone who waits for an opponent bends his knees, watches him and can still take a shove.
 
