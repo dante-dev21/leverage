@@ -104,5 +104,5 @@ void AOneOnOneGameMode::Tick(float DeltaSeconds)
 	{
 		PC->SetViewTarget(Camera);
 	}
-	Referee->HumanIntent = HumanControl::Read(*PC, Camera->Steer(HumanControl::Stick(*PC)), bMyBall);
+	Referee->HumanIntent = HumanControl::Read(*PC, Camera->Steer(HumanControl::Stick(*PC)), Referee->GetCarrierSide() == You);
 }
