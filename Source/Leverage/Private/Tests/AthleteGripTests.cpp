@@ -55,6 +55,23 @@ namespace
 		Pair.Run(1 / Pair.Rate);
 	}
 
+	/** Lets the tackler, who is held still by HoldOn, go down as far as his hand has come, as he does in a tackle. Or his arm would be too short to slide from a thigh to a shin. */
+	void GoDownWithHand(FPairField& Pair, double Cm)
+	{
+		TArray<FVector> Places;
+		for (int32 Part = 0; Part < Count; ++Part)
+		{
+			Places.Add(Pair.Tackler->GetPart(static_cast<ESegment>(Part))->GetComponentLocation() - FVector(0, 0, Cm));
+		}
+		for (int32 Part = 0; Part < Count; ++Part)
+		{
+			if (UPrimitiveComponent* Piece = Pair.Tackler->GetPart(static_cast<ESegment>(Part)); !Piece->IsSimulatingPhysics())
+			{
+				Piece->SetWorldLocation(Places[Part]);
+			}
+		}
+	}
+
 	/** The way down along the skin that the hand is on. */
 	FVector DownTheSkin(const FPairField& Pair)
 	{
@@ -212,7 +229,9 @@ bool FGripSlideTest::RunTest(const FString&)
 		while (Pair.Tackler->HeldPart(Left) != INDEX_NONE && Pull < 5000)
 		{
 			Pull += 300 / Rate;
+			const double Before = Pair.Tackler->GetPart(HandL)->GetComponentLocation().Z;
 			PullHand(Pair, DownTheSkin(Pair) * Pull);
+			GoDownWithHand(Pair, Before - Pair.Tackler->GetPart(HandL)->GetComponentLocation().Z);
 			if (Pair.Tackler->HeldPart(Left) == INDEX_NONE)
 			{
 				break;
@@ -235,7 +254,7 @@ bool FGripSlideTest::RunTest(const FString&)
 		}
 		const FVector Shoulder = Pair.Tackler->GetPart(Chest)->GetComponentTransform().TransformPositionNoScale((Segments()[UpperArmL].Joint - Segments()[Chest].Centre) * SimUnits::CmPerM);
 		const FVector HandAt = Pair.Tackler->GetPart(HandL)->GetComponentLocation();
-		AddInfo(FString::Printf(TEXT("%.0f fps: at the end the hand is %.1f cm from the shoulder, which is kept still at a height of %.0f cm. A straight arm is %.0f cm long. The hand began at a height of %.0f cm and ends at %.0f cm. The shin begins at %.0f cm"), Rate, FVector::Dist(Shoulder, HandAt), Shoulder.Z, 100 * (Segments()[UpperArmL].Joint.Z - Segments()[HandL].Centre.Z), Start, Lowest, Pair.Runner->GetPart(ShankR)->GetComponentTransform().TransformPositionNoScale(FVector(0, 0, 22)).Z));
+		AddInfo(FString::Printf(TEXT("%.0f fps: at the end the hand is %.1f cm from the shoulder, at a height of %.0f cm. A straight arm is %.0f cm long. The hand began at a height of %.0f cm and ends at %.0f cm. The shin begins at %.0f cm"), Rate, FVector::Dist(Shoulder, HandAt), Shoulder.Z, 100 * (Segments()[UpperArmL].Joint.Z - Segments()[HandL].Centre.Z), Start, Lowest, Pair.Runner->GetPart(ShankR)->GetComponentTransform().TransformPositionNoScale(FVector(0, 0, 22)).Z));
 		AddInfo(FString::Printf(TEXT("%.0f fps: slips from %.0f N on, slides down %.0f cm in %.1f s over%s, holding %.0f%% of its limit meanwhile and never more than %.0f%%, comes off at %.0f N"), Rate, SlippedAt, Start - Lowest, SlidS, *Way, 100 * Resisted / FMath::Max(SlidS, 0.001), 100 * Hardest, Pull));
 		TestTrue(TEXT("It slides instead of letting go at once"), Start - Lowest > 15);
 		TestTrue(TEXT("on to the next part"), Over.Num() > 1);
