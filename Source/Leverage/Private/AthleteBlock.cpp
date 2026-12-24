@@ -49,6 +49,13 @@ namespace
 	constexpr double OddStance = 0.16;     // further than this from a good base he puts his feet right, m
 	constexpr double SwingDamping = 0.02;  // s
 
+	// Driving on with the ball
+	constexpr double DriveFromPads = 0.5;   // pad level
+	constexpr double DriveBelowMps = 2.4;   // faster than this he runs
+	constexpr double RunAgainMps = 3;       // once he drives, this much
+	constexpr double DriveOnMps = 2.5;      // the most he steps for
+	constexpr double DriveOnPushMps = 0.8;  // faster than he goes. That is what pushes
+
 	// Pushing on the ground
 	constexpr double PressureGain = 0.8;
 	constexpr double HeightRate = 10;    // per second
@@ -109,6 +116,13 @@ bool AAthlete::WantsToBlock(const FSense& Body) const
 	return Intent.Move.Size2D() < 0.1 || (Other && Other->bUp);
 }
 
+bool AAthlete::WantsToDrive(const FSense& Body) const
+{
+	// Running needs a trunk that is helped to stay level, and there is no help in a hit. A blocker's stance needs none: he feels the
+	// push and puts his feet that much further back. How far they reach back depends on how low his hips are.
+	return Ball && Intent.PadLevel >= DriveFromPads && Intent.Move.Size2D() > 0.1 && InTouch > 0.f && Body.Velocity.Size2D() < (bDriving ? RunAgainMps : DriveBelowMps);
+}
+
 void AAthlete::StartBlock(const FSense& Body)
 {
 	if (bRunning)
@@ -157,6 +171,13 @@ FVector2D AAthlete::BlockSpeed(const AAthlete* Other, float DeltaSeconds)
 		Wish = FVector2D::ZeroVector;
 	}
 	const double Ahead = Wish | Forward;
+	if (bDriving)
+	{
+		// He goes where he wants to, whoever is in the way, and always wants a little more speed than he has.
+		const double Has = FMath::Max(0.0, (CentreOfMassVelocity() | Heading) * SimUnits::MPerCm);
+		Pace += Clamped(Forward * (Ahead * FMath::Min(Has + DriveOnPushMps, DriveOnMps)) + Right * ((Wish | Right) * SideMps) - Pace, PaceRate * DeltaSeconds);
+		return Pace;
+	}
 	// Against someone he leans in for more speed than he gets. That is what pushes.
 	const double Gives = Other ? (Other->CentreOfMassVelocity() | Heading) * SimUnits::MPerCm : 0;
 	const double Way = Ahead < 0 ? BackMps : InTouch > 0.f ? FMath::Min(FMath::Max(Gives, 0.0) + PushMps, DriveMps) : ForwardMps;
@@ -231,7 +252,7 @@ void AAthlete::StartBlockStep(const FSense& Body, const FVector2D& Speed)
 void AAthlete::Block(const FSense& Body, float DeltaSeconds)
 {
 	const AAthlete* Other = FindInFront(SquareUpM);
-	const FVector To = Other ? (Other->CentreOfMass() - CentreOfMass()).GetSafeNormal2D() : Heading;
+	const FVector To = bDriving ? Intent.Move.GetSafeNormal2D() : Other ? (Other->CentreOfMass() - CentreOfMass()).GetSafeNormal2D() : Heading;
 	{
 		const double Turn = FMath::FindDeltaAngleRadians(Heading.HeadingAngle(), To.HeadingAngle());
 		double Step = FMath::Clamp(Turn, -TurnRate * DeltaSeconds, TurnRate * DeltaSeconds);

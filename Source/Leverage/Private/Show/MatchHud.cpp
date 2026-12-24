@@ -1,5 +1,6 @@
 #include "Show/MatchHud.h"
 #include "Show/MatchShow.h"
+#include "Athlete.h"
 #include "OneOnOneReferee.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
@@ -95,15 +96,15 @@ void AMatchHud::Fill(float X, float Y, float Wide, float Tall, const FLinearColo
 	DrawRect(Color, X * Scale, Y * Scale, Wide * Scale, Tall * Scale);
 }
 
-float AMatchHud::DrawKey(const FKeyHelp& Help, float X, float Y, float Size, float Strength)
+float AMatchHud::DrawKey(const FKeyHelp& Help, float X, float Y, float Size, float Strength, bool bHeld)
 {
 	const float Cap = Width(Help.Key, Size) + Size * 1.1f;
-	Fill(X, Y, Cap, Size * 1.9f, Faded(Paper, 0.9f * Strength));
+	Fill(X, Y, Cap, Size * 1.9f, bHeld ? Gold : Faded(Paper, 0.9f * Strength));
 	Fill(X, Y + Size * 1.7f, Cap, Size * 0.2f, Faded(Faint, Strength));
 	// Dark letters on a light key need no shadow.
 	FCanvasTextItem Letters(FVector2D((X + Size * 0.55f) * Scale, (Y + Size * 0.22f) * Scale), FText::FromString(Help.Key), Font(Size * Scale, true), Faded(FLinearColor(0.02f, 0.02f, 0.03f), Strength));
 	Canvas->DrawItem(Letters);
-	return Cap + Size * 0.6f + Write(Help.What, X + Cap + Size * 0.6f, Y + Size * 0.22f, Size, Faded(Paper, Strength), 0, false);
+	return Cap + Size * 0.6f + Write(Help.What, X + Cap + Size * 0.6f, Y + Size * 0.22f, Size, bHeld ? Gold : Faded(Paper, Strength), 0, false);
 }
 
 void AMatchHud::DrawHUD()
@@ -256,9 +257,13 @@ void AMatchHud::DrawKeys()
 	}
 	float X = Middle - Wide * 0.5f;
 	Fill(X - 18, Y - 10, Wide + 36, Size * 1.9f + 20, Faded(Dark, Strength));
-	for (const FKeyHelp& Help : Moves)
+	// What he is told to do right now lights up, in the order of the lists above.
+	const AAthlete* Me = Referee->GetPlayer(You);
+	const FPlayerIntent Told = Me ? Me->Intent : FPlayerIntent();
+	const bool bHeld[] = {false, Told.PadLevel > 0.5f, Told.bStiffArm || Told.bWrap};
+	for (int32 Index = 0; Index < Moves.Num(); ++Index)
 	{
-		X += DrawKey(Help, X, Y, Size, Strength) + Apart;
+		X += DrawKey(Moves[Index], X, Y, Size, Strength, bHeld[Index]) + Apart;
 	}
 }
 

@@ -245,17 +245,20 @@ void AAthlete::Think(float DeltaSeconds)
 		SwingSide = INDEX_NONE;
 		GatherSide = INDEX_NONE;
 	}
-	if (!bRunning || !bUp)
+	// A carrier who drives on comes straight out of his run, one leg close behind the other. If they could touch, the back one would never get past.
+	if ((!bRunning && !bDriving) || !bUp)
 	{
 		LetLimbsTouch();
 	}
 	if (!bUp)
 	{
-		bBlocking = false;
+		bBlocking = bDriving = false;
 		PoseFall(Body, DeltaSeconds);
 		return;
 	}
-	if (WantsToBlock(Body))
+	const bool bBlock = WantsToBlock(Body);
+	bDriving = !bBlock && WantsToDrive(Body);
+	if (bBlock || bDriving)
 	{
 		if (!bBlocking)
 		{
