@@ -57,6 +57,7 @@ void AOneOnOneReferee::SetUpCarry()
 	Players[CarrierSide]->TakeBall(Ball);
 	Phase = EPhase::Set;
 	PhaseTime = 0.f;
+	PhaseEnds = SetSeconds;
 }
 
 AAthlete* AOneOnOneReferee::SetUpPlayer(int32 Side, const FVector& Where, float Yaw)
@@ -92,7 +93,7 @@ void AOneOnOneReferee::Tick(float DeltaSeconds)
 	switch (Phase)
 	{
 	case EPhase::Set:
-		if (PhaseTime > SetSeconds)
+		if (PhaseTime > PhaseEnds)
 		{
 			Phase = EPhase::Live;
 		}
@@ -109,10 +110,11 @@ void AOneOnOneReferee::Tick(float DeltaSeconds)
 			}
 			Phase = EPhase::Whistle;
 			PhaseTime = 0.f;
+			PhaseEnds = WhistleSeconds;
 		}
 		break;
 	case EPhase::Whistle:
-		if (PhaseTime > WhistleSeconds)
+		if (PhaseTime > PhaseEnds)
 		{
 			if (Match.IsOver())
 			{

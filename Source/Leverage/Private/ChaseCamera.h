@@ -22,6 +22,8 @@ public:
 	 * back and sideways each go on meaning what they meant when they were pressed, until they are let go.
 	 */
 	FVector Steer(const FVector& Stick);
+	/** Shakes the picture for a moment, less the further away it happened. Hard runs from 0 to 1. Steering does not notice. */
+	void Jolt(const FVector& Where, float Hard);
 
 private:
 	FVector Focus() const;
@@ -35,4 +37,6 @@ private:
 	FVector HeldBack = FVector::ZeroVector; // where the key goes, zero while it is not held
 	FVector HeldSide = FVector::ZeroVector;
 	double SideSign = 0;                    // left or right
+	float Shake = 0;                        // 0 to 1, dies away
+	float ShakeTime = 0;
 };

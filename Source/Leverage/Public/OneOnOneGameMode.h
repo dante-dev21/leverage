@@ -5,6 +5,7 @@
 #include "OneOnOneGameMode.generated.h"
 
 class AChaseCamera;
+class AMatchShow;
 class AOneOnOneReferee;
 
 /** The first game: you against the computer, taking turns to carry the ball. */
@@ -27,4 +28,6 @@ private:
 
 	UPROPERTY() TObjectPtr<AOneOnOneReferee> Referee;
 	UPROPERTY() TObjectPtr<AChaseCamera> Camera;
+	UPROPERTY() TObjectPtr<AMatchShow> Show;
+	bool bWelcome = false; // the page with the rules is up
 };
