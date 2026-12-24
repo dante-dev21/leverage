@@ -166,10 +166,16 @@ namespace
 	{
 		FRandomStream Random(Seed);
 		FDrill Drill(Rate, Random.FRandRange(-180.f, 180.f), 1.f);
+		double Prev = 0;
 		while (Drill.Clock < 11 && !Drill.Athlete->HasFallen())
 		{
-			Drill.Go(Random.FRandRange(-90.f, 90.f), Random.FRand() < 0.15f ? 0 : 1);
-			Drill.Run(Random.FRandRange(0.3f, 1.2f));
+			const float Turn = Random.FRandRange(-90.f, 90.f); const bool bStop = Random.FRand() < 0.15f; // TEMP
+			const FVector V = Drill.Velocity(); const double At = Drill.Clock;
+			Drill.Go(Turn, bStop ? 0 : 1);
+			double FellAt = -1; int32 PushedF = 0;
+			Drill.Run(Random.FRandRange(0.3f, 1.2f), [&] { if (FellAt < 0) { PushedF += Drill.Athlete->PushForceN().Size() > 0; if (Drill.Athlete->HasFallen()) { FellAt = Drill.Clock - At; } } });
+			if (FellAt >= 0) { const FVector D = Drill.Direction(Turn); UE_LOG(LogTemp, Display, TEXT("WEAVEFALL seed %d at %.1f s, %.2f s after key: %s, speed then %.1f, turn asked %.0f, before that %.0f, pushed %d frames"), Seed, Drill.Clock, FellAt, bStop ? TEXT("STOP") : TEXT("go"), V.Size(), bStop ? 0.0 : FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(V.GetSafeNormal() | D, -1.0, 1.0))), Prev, PushedF); }
+			Prev = bStop ? -1 : FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(V.GetSafeNormal() | Drill.Direction(Turn), -1.0, 1.0)));
 		}
 		return !Drill.Athlete->HasFallen() ? -1 : Drill.Clock - 1;
 	}
@@ -546,7 +552,7 @@ namespace
 	{
 		if (Args.Num() < 2)
 		{
-			UE_LOG(LogTemp, Display, TEXT("lev.TraceRun <run|jog|cut|stop|back|weave|hit> <file> [frames per second] [quit]"));
+			UE_LOG(LogTemp, Display, TEXT("lev.TraceRun <run|jog|cut|cut90|stop|back|weave|hit> <file> [frames per second] [quit]"));
 			return;
 		}
 		const FString& What = Args[0];
@@ -557,6 +563,7 @@ namespace
 			Drill.Go(0, What == TEXT("jog") ? 0.5 : 1);
 			Drill.Run(2.5);
 			if (What == TEXT("cut")) { Drill.Go(70); }
+			if (What == TEXT("cut90")) { Drill.Go(90); }
 			if (What == TEXT("stop")) { Drill.Go(0, 0); }
 			if (What == TEXT("back")) { Drill.Go(180); }
 			if (What == TEXT("hit")) { Drill.Athlete->Shove(Drill.Direction(90), 120); }

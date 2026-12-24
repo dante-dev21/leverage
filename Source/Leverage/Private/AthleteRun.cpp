@@ -165,15 +165,18 @@ namespace
 	constexpr double HelpTiltNm = 500;      // against tipping
 	constexpr double HelpTurnNm = 200;
 	// Quick feet, lev.Push: a second push from nowhere, off unless the player turns it on. See docs/PHYSICS.md.
-	constexpr double PushN = 500;           // at most, for either player
-	constexpr double PushFromMps = 1;       // off the speed he wants, when it begins. Running straight on at full speed he never is
-	constexpr double PushFullMps = 2.5;     // and when all of it is there
-	constexpr double PushRampSeconds = 0.08;
-	constexpr double PushFadeSeconds = 0.1; // before he could touch someone
+	constexpr double QuickPushN = 400;          // at most, on 100 kg, for either player
+	constexpr double PushToShare = 0.62;    // of the speed he wants, that it helps him to. His legs alone bring him further than that
+	constexpr double PushFromMps = 0.5;     // still to change, when it begins
+	constexpr double PushFullMps = 2;       // and when all of it is there
+	constexpr double PushRampSeconds = 0.06;
+	constexpr double PushFadeSeconds = 0.15; // before he could touch someone
 	constexpr double TouchM = 1;            // from middle to middle, when arms begin to reach
-	constexpr double PushLeanPerG = 0;      // of the trunk, rad
-	constexpr double PushTippedFromDeg = 45; // someone who falls gets none
-	constexpr double PushTippedToDeg = 70;
+	constexpr double PushLeanPerG = 0.2;    // of the trunk, rad
+	constexpr float LeanSpeed = 8;          // 1/s
+	constexpr double PushStanceShare = 0.33; // of the next step on the ground, that the foot is placed for
+	constexpr double PushTippedFromDeg = 15; // someone who falls gets none
+	constexpr double PushTippedToDeg = 40;
 	constexpr double LeanOnAhead = 0.5;     // cosine from straight ahead. Someone beside him is nothing to lean on
 	constexpr double LeanOnNm = 300;        // how far a tackler's push may go beyond what keeps him level, because he leans on the man he has met
 	constexpr double HelpSplit = 0.5;       // between helping the body stay level and helping it move
@@ -328,11 +331,19 @@ void AAthlete::PushOn(const FVector2D& Velocity, float DeltaSeconds)
 		Pushing = FVector2D::ZeroVector;
 		return;
 	}
-	const FVector2D Missing = WantedVelocity() - Velocity;
-	const double Needed = FMath::SmoothStep(X(1, PushFromMps), X(2, PushFullMps), Missing.Size());
-	const double Tipped = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Parts[Chest]->GetUpVector().Z, -1.0, 1.0)));
-	const double Free = FMath::Clamp(SecondsToMeeting() / PushFadeSeconds, 0.0, 1.0) * (1 - FMath::SmoothStep(PushTippedFromDeg, PushTippedToDeg, Tipped));
-	const double Most = X(0, PushN) * Share / MassKg;
+	// Running straight on he never gets as fast as he wants, so ahead it helps him only up to a speed that he reaches anyway.
+	const FVector2D Wanted = WantedVelocity();
+	const FVector2D Way = Wanted.GetSafeNormal();
+	const double Along = Velocity | Way;
+	const FVector2D Missing = Way * FMath::Max(0.0, Wanted.Size() * X(8, PushToShare) - Along) - (Velocity - Way * Along);
+	const double Needed = FMath::SmoothStep(X(1, PushFromMps), X(2, PushFullMps), Missing.Size()) * (StanceSide == INDEX_NONE ? 1 - X(7, 0) : 1);
+	const double Slow = 1 - FMath::SmoothStep(X(17, 2), X(18, 4), Velocity.Size());
+	const double Astray = 1 - FMath::Clamp(FVector2D(Heading) | Missing.GetSafeNormal(), 0.0, 1.0);
+	// Against how he means to lean.
+	const FVector Level = X(14, 1) > 0 ? FVector(RunLean, 1).GetSafeNormal() : FVector::UpVector;
+	const double Tipped = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Parts[Chest]->GetUpVector() | Level, -1.0, 1.0)));
+	const double Free = FMath::Clamp(SecondsToMeeting() / X(9, PushFadeSeconds), 0.0, 1.0) * (1 - X(16, 0) * Slow * Astray) * (1 - FMath::SmoothStep(X(12, PushTippedFromDeg), X(13, PushTippedToDeg), Tipped));
+	const double Most = X(0, QuickPushN) * Share / 100;
 	const FVector2D Aim = Missing.GetSafeNormal() * Most * Needed * Free;
 	// It comes and goes within a moment, not from one frame to the next.
 	Pushing = Clamped(Pushing + Clamped(Aim - Pushing, Most * DeltaSeconds / X(3, PushRampSeconds)), Most * Free);
@@ -342,6 +353,7 @@ void AAthlete::PushOn(const FVector2D& Velocity, float DeltaSeconds)
 		Parts[Index]->AddForce(FVector(Pushing * MassKg * Segments()[Index].MassFraction, 0) * SimUnits::UEForcePerN);
 	}
 	PushedN = FVector(Pushing * MassKg, 0);
+	RunLean += Pushing * (X(4, PushLeanPerG) / SimUnits::GravityMps2 * FMath::Min(1.f, DeltaSeconds * LeanSpeed));
 }
 
 void AAthlete::StartRun(const FSense& Body)
@@ -534,10 +546,18 @@ void AAthlete::Run(const FSense& Body, float DeltaSeconds)
 	Able = InTouch > 0.f || Shaky > 0.f ? 0.0 : Finely * FMath::Clamp(1 - Intent.PadLevel / AblePads, 0.0, 1.0);
 	Judge(Velocity, DeltaSeconds);
 	TurnHeading(Velocity, DeltaSeconds);
-	const FVector2D Acceleration = WantedAcceleration(Velocity);
-	Hard = FMath::GetMappedRangeValueClamped(FVector2D(HardFrom, HardTo), FVector2D(0, 1), Acceleration.Size()) * Able;
 	PushOn(Velocity, DeltaSeconds);
+	FVector2D Acceleration = WantedAcceleration(Velocity);
+	if (!Pushing.IsZero())
+	{
+		Acceleration -= Pushing * X(11, 0);
+	}
+	Hard = FMath::GetMappedRangeValueClamped(FVector2D(HardFrom, HardTo), FVector2D(0, 1), Acceleration.Size()) * Able;
 	Stride(Body, Acceleration, DeltaSeconds);
+	if (!Pushing.IsZero())
+	{
+		Placing *= 1 - X(15, 0) * FMath::Min(1.0, Pushing.Size() / (X(0, QuickPushN) / 100));
+	}
 	FeelStride(DeltaSeconds);
 	bAlert = false;
 	RideHeight = FMath::FInterpConstantTo(RideHeight, static_cast<float>(RunHipM - LowDropM * Intent.PadLevel - FMath::Lerp(HardSinkM, HardCutSinkM, Cutting) * Hard), DeltaSeconds, FMath::Lerp(DropMps, HardDropMps, Hard));
@@ -547,7 +567,13 @@ void AAthlete::Run(const FSense& Body, float DeltaSeconds)
 	{
 		if (Side != StanceSide)
 		{
-			SwingNm += SwingLeg(Side, Body, Acceleration, DeltaSeconds);
+			FSense Then = Body;
+			if (!Pushing.IsZero())
+			{
+				// The push goes on until this foot lands, and while it carries him, so it has to come down for the speed he will have by then.
+				Then.Velocity += FVector(Pushing, 0) * (SecondsToLanding(Side) * X(5, 1) + StanceNext * X(10, PushStanceShare));
+			}
+			SwingNm += SwingLeg(Side, Then, Acceleration, DeltaSeconds);
 		}
 	}
 	Drive(Body, Acceleration, SwingNm, DeltaSeconds);
@@ -644,7 +670,7 @@ void AAthlete::Drive(const FSense& Body, const FVector2D& Acceleration, const FV
 	// Lean into the push, as a runner does.
 	const FVector2D LeanAim = Clamped(Acceleration * (FMath::Lerp(LeanPerG, FMath::Lerp(HardLeanPerG, CutLeanPerG, Cutting), Hard) / SimUnits::GravityMps2), 0.5) + FVector2D(Heading) * FMath::DegreesToRadians(LeanDeg) * FMath::Clamp(Body.Velocity.Size2D() / 4, 0.0, 1.0)
 		+ FVector2D(Heading) * FMath::DegreesToRadians(LowLeanDeg * Intent.PadLevel);
-	RunLean = FMath::Vector2DInterpTo(RunLean, LeanAim + Pushing * (X(4, PushLeanPerG) / SimUnits::GravityMps2), DeltaSeconds, 8.f);
+	RunLean = FMath::Vector2DInterpTo(RunLean, LeanAim, DeltaSeconds, LeanSpeed);
 	const FQuat Upright = FRotationMatrix::MakeFromXZ(Heading, FVector::UpVector).ToQuat();
 	const FQuat TrunkAim = FQuat::MakeFromRotationVector(FVector(-RunLean.Y, RunLean.X, 0)) * Upright;
 	Lifted = 0;
@@ -755,9 +781,8 @@ FVector AAthlete::SwingLeg(int32 Side, const FSense& Body, const FVector2D& Acce
 	const double HeelUp = FMath::DegreesToRadians(8.0);
 	// By then the other leg will have pushed the body some more.
 	const FVector2D Then = Velocity + Acceleration * (StanceSide == INDEX_NONE ? 0.0 : FMath::Max(0.0, static_cast<double>(StanceSeconds - StanceTime)));
-	const FVector2D Pushed = Pushing * (ToLand * X(5, 1));
 	const double Ahead = FMath::GetMappedRangeValueClamped(FVector2D(LandAheadFromMps, LandAheadToMps), FVector2D(LandAhead, LandAheadFast), Speed);
-	FVector2D Land = (Then + Pushed) * (StanceNext * Ahead) - Placing * (Body.Height / SimUnits::GravityMps2) + Right * (TrackM * Outward[Side]);
+	FVector2D Land = Then * (StanceNext * Ahead) - Placing * (Body.Height / SimUnits::GravityMps2) + Right * (TrackM * Outward[Side]);
 	Land += FVector2D(Body.Mass) - FVector2D(Hip); // from the hip
 	Land -= Forward * 0.05; // the middle of the foot is ahead of the ankle
 	// Legs do not cross, except in a cut.

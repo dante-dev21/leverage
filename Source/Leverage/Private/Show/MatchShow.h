@@ -45,6 +45,8 @@ public:
 
 	static bool WantsSound();
 	static bool WantsReplays();
+	/** The switch lev.Push, which the B key turns. */
+	static bool WantsQuickFeet();
 	/** Any key or button but those that switch something. A moved stick is not a button. */
 	static bool PressedAnything(const APlayerController& Player, bool bMouseToo);
 
