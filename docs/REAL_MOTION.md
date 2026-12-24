@@ -28,6 +28,5 @@ Never put a recording into this repository unless its terms allow passing it on.
 | [CMU motion library](https://github.com/una-dinosauria/cmu-mocap) | Jogging cuts, stops, spins from basketball | Free use, credit asked. Clip 143_03 is labelled 120 frames a second but was very probably filmed at 60 |
 | [Change of direction, Nitschke and others](https://zenodo.org/records/6949012) | 90 degree cuts, ten healthy adults, 175 frames a second, speed unknown | CC BY 4.0 |
 | [Movement screen of 183 athletes](https://api.figshare.com/v2/articles/19879894) | Hop, plant and push off sideways, some football players, 15.8 GB | CC0 |
-| [45 degree cut of football players](https://www.frontiersin.org/articles/10.3389/fspor.2025.1576614/full) | The best fit: right sport, whole body, 6.7 m/s | Only on request from the authors |
 
-No open 3D recording from a real football game was found.
+No open 3D recording from a real football game was found. We use only what is free to download, and do not write to anyone to ask for recordings (decided on 24 December 2026).
