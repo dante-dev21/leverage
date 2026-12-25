@@ -49,24 +49,25 @@ Until 24 December 2026 more of these falls ended on his feet, because his joints
 
 - *The plan.* From the wanted direction and effort comes a wanted acceleration. Speeding up is limited by muscle, which fades with speed. Turning and braking are limited by grip. The body turns to face where it is going, but never its back to where it is still moving.
 - *The foot on the ground* pushes. The push that would give the wanted acceleration, hold the hips at height and keep the trunk at its lean becomes torques in the hip, knee and ankle, never more than the weakest of the three can hold. The pressure stays under the foot. A second, weaker pull keeps the leg in shape, and it comes on top: see "What is still faked".
-- *The foot in the air* swings to where the body will be when it lands, and sweeps back to meet the ground. A real runner also lands far out to the side for a cut and far back to speed up. This one does so by a few centimetres only, because more made him fall. That is the main reason why he needs help in cuts and starts. In a cut the inside foot may land up to 20 cm across the line of its hip. Kept on its own side it came down on the wrong side of the body and pushed him the wrong way, which wasted a whole step. The knee folds first and reaches out late, so the toes clear the grass. The hips sink into a hard cut so that the leg can reach further.
+- *The foot in the air* swings to where the body will be when it lands, and sweeps back to meet the ground. A real runner also lands far out to the side for a cut and far back to speed up. To speed up hard this one now lands far back too, for a push of up to 2 m/s². In a cut he still does so by a few centimetres only, because more made him fall. That is the main reason why he needs help in cuts. Where the foot lands goes by how high the hips really are. In a cut the inside foot may land up to 35 cm across the line of its hip, and it is still on its way across when it lands. Kept on its own side it came down on the wrong side of the body and pushed him the wrong way, which wasted a whole step. The knee folds first and reaches out late, so the toes clear the grass. The hips sink into a hard cut so that the leg can reach further.
+- *A hard push* (from 2.5 m/s² wanted, fully from 6) takes other steps than a steady run: hips 6 cm lower, 10 in a cut, more lean, and the back foot goes on pushing until the other leg is ready, for 0.3 s at most. When a joint is too weak for the push, he takes the nearest push that every joint can hold. He does not do this at 30 fps, against another athlete, in the first 1.5 s after getting up, or with the pads down, unless he carries the ball. All of these numbers are estimates.
 - *The trunk* is not one block. The hips go forward a little with each leg and the shoulders turn the other way, driven by how far apart the thighs are. Into a turn the shoulders go ahead of the hips. All of it gets smaller when he jogs, carries the ball, gets low, touches someone or is thrown off balance, and at 30 fps, where he answers too late for more.
 - *Free arms* swing with the leg on the other side, hardest when he sets off.
-- *Getting low* brings the hips down by about 10 cm, leans the trunk forward, takes the bounce out of the stride and costs a third of the speed.
-- *Driving on through a hit.* A running stride has no answer to a push, so a low carrier used to fall over the tackler he met. With the ball, the pads down and a direction held, he now goes over to the short steps of a blocker as soon as someone touches him below 2.4 m/s, and stays with them up to 3 m/s. He feels the push, puts his feet that much further back, and steps for up to 0.8 m/s more than he has, 2.5 m/s at most. He gets no help while he does it.
+- *Getting low* brings the hips down by about 10 cm, leans the trunk forward, takes the bounce out of the stride and costs a third of the speed. **A carrier who gets low ducks instead:** he bends his back more than his knees, up to 40 degrees forward and 20 in a cut, his hips come down by 2 to 13 cm, and he keeps his long hard steps until someone touches him. That costs him about 15% of his speed. Before, he gave up both his steps and his speed before the hit, and getting low cost him ground.
+- *Driving on through a hit.* A running stride has no answer to a push, so a low carrier used to fall over the tackler he met. With the ball, the pads down and a direction held, he goes over to the short steps of a blocker when someone touches him while he stands or steps, below 2.4 m/s, and stays with them up to 3 m/s. If he is running when they meet, he runs on through the hit. He feels the push, puts his feet that much further back, and steps for up to 0.8 m/s more than he has, 2.5 m/s at most. He gets no help while he does it.
 
-What getting low is worth at 60 fps, from `lev.MeasureLow 60 3`, 72 tries each. How far he gets after the hit before he is down or three seconds are over:
+What getting low is worth at 60 fps, from `lev.MeasureLow 60 3`, 72 tries each, at `lev.Muscle` 1 and 1.001. How far he gets after the hit before he is down or three seconds are over:
 
 | | Low | Upright |
 |---|---|---|
-| On the run, tackler at 3 m/s | 1.9 m | 2.8 m |
-| On the run, tackler at 4 m/s | 1.8 m | 1.8 m |
-| From a stand, tackler at 3 m/s | 0.9 m less ground lost | |
-| From a stand, tackler at 4 m/s | 0.2 m less ground lost, which can be chance | |
+| On the run, tackler at 3 m/s | 2.6 and 3.2 m | 2.1 and 2.3 m |
+| On the run, tackler at 4 m/s | 1.6 and 1.7 m | 1.4 and 1.4 m |
+| From a stand, tackler at 3 m/s | 0.9 m less ground lost, both times | |
+| From a stand, tackler at 4 m/s | 0.3 and 0.6 m less ground lost | |
 
-So it pays off from a stand and for keeping the ball, not yet on the run. There it still costs 0.4 to 0.5 m/s before the hit, and his feet trail behind him afterwards. At 120 fps it gained nothing from a stand either.
+Another 400 pairs of head-on hits with other starts gave him 0.25 m more, +-0.10. In whole matches a scripted runner who got low just before the hit made 6.1 m a carry against 5.5, 400 carries each, and lost the ball 11 times against 28. A hit from the side is different: he is slower, is caught more often, and loses ground. At 30 fps low is still worse than upright, and at 120 about the same. With the pads held down while he changes direction all the time he trips over his own feet more often: 48 falls in 96 tries of 10 s, against about 3 in 10 with the pads up.
 
-**The help.** One leg at a time cannot yet do all of this, so while a foot is down the runner's trunk also gets help that comes from nowhere: at most 400 N along the ground, 300 N upwards, 500 N·m against tipping and 200 N·m against turning. At full speed it uses roughly 40% of that. It is the largest piece of cheating in the game, so:
+**The help.** One leg at a time cannot yet do all of this, so while a foot is down the runner's trunk also gets help that comes from nowhere: at most 400 N along the ground, 300 N upwards, 500 N·m against tipping and 200 N·m against turning. At full speed it uses roughly 30% of that. In the first second of a 90 degree cut it does 35 to 40% of the change. It is the largest piece of cheating in the game, so:
 
 - it only makes up for what the leg cannot do, and fades out as the body tips over,
 - a standing or stepping body gets none, and neither does a falling one,
@@ -78,24 +79,34 @@ What comes of it. Measure again with `lev.MeasureRun 60` and `lev.MeasureWeave 6
 
 | | 30 fps | 60 fps | 120 fps |
 |---|---|---|---|
-| Top speed, of 12 runs each | 5.1 to 5.8 m/s, but fell 4 times | 5.6 to 6.0 m/s | 6.0 to 6.2 m/s |
-| Reaches 4 m/s after | 0.9 to 1.0 s | 0.7 s | 0.7 s |
-| Turns 45 / 90 / 180 degrees at full speed in about | 0.5 / 1.1 / 1.4 s | 0.5 / 1.2 / 1.4 s | 0.5 / 1.2 / 1.4 s |
-| Stops from full speed within | 2.0 to 3.6 m | 2.6 to 3.2 m | 2.6 to 2.9 m |
-| Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction. Three rounds | 8, 15 and 12 | 2, 4 and 5 | 1, 3 and 2 |
-| Fell in 16 drills with the pads down. Three rounds | 0, 0 and 0 | 0, 0 and 0 | 0, 0 and 0 |
-| Falls while changing direction at random all the time | every 52 s | every 97 s, and every 197 s in another 40 tries | every 55 s |
+| Top speed | 5.6 to 5.8 m/s | 7.6 to 7.8 m/s | 7.8 to 7.9 m/s |
+| Reaches 4 m/s after | 0.8 to 1.0 s | 0.6 to 0.8 s | 0.6 s |
+| Turns 45 / 90 / 180 degrees at full speed in about | 0.5 / 1.1 / 1.2 s | 0.6 / 1.4 / 1.6 s | 0.7 / 1.5 / 1.6 s |
+| Stops from full speed within | 2.0 to 2.4 m | 3.9 to 5.0 m | 4.3 to 4.8 m |
+| Fell in 64 drills: straight, cuts, stops, shoves up to 120 Ns, 10 s of changing direction. Three rounds at 60 fps, one at the others | 6 | 0, 5 and 1 | 1 |
+| Fell in 16 drills with the pads down | 0 | 0, 1 and 0 | 1 |
+| Falls while changing direction at random all the time | not measured again | every 59 s, 100 tries | not measured again |
 
-How soon he answers a key at 60 fps, from `lev.MeasureAnswer 60`. The middle one of eight tries, in milliseconds after the key:
+From standing he covers the first 9.1 m (10 yards) in 2.0 s and then runs 7.7 m/s (`lev.MeasureDash 60 8`). How soon he answers a key at 60 fps, from `lev.MeasureAnswer 60`. The middle one of eight tries, in milliseconds after the key, without and with quick feet:
 
 | | 1 m/s changed | Half done | Nearly done |
 |---|---|---|---|
-| Cut 45 degrees | 200 | 483 | 1067 |
-| Cut 90 degrees | 183 | 833 | 1650 |
-| Turn back | 167 | 933 | 2217 |
-| Stop | 167 | 417 | 933 |
+| Cut 45 degrees | 200, 133 | 567, 350 | 1150, 783 |
+| Cut 90 degrees | 167, 117 | 933, 617 | 2017, 1283 |
+| Turn back | 167, 100 | 1267, 800 | 2883, 2000 |
+| Stop | 183, 117 | 633, 400 | 1200, 950 |
 
-What made him slow was mostly his legs, not a delay: a long last push with the leg far behind, where only the toes still press, and the inside foot landing on the wrong side in a cut. When speeding up he now takes shorter steps, pushes from early in the step, and plans with more of the grip. In a cut he plans with a little more grip. A 90 degree cut is still slow. Larger changes made him faster there, and made him fall.
+He runs into these cuts at 7.4 m/s. That is why they take longer than the 833 ms of the version before, which ran at less than 6. What made him slow to start was the plan itself and too much time in the air. A 90 degree cut at full speed is still slow: he drifts almost 7 m the old way. Half of it in 0.65 s would need 8 to 9 m/s² all the way, and the real grip between shoe and grass allows 8.3 (0.85, because the engine takes the middle between the 1.0 of the shoe and the 0.7 of the ground).
+
+**Quick feet.** `lev.Push 1`, or key B in one on one. Off by default, and an exception to the rules (decision 19): a second push from nowhere, up to 450 N along the ground on 100 kg, for both players. It is spread over all parts of the body by their weight, so it does not tip him over. It acts on what he still wants to change, and ahead only up to 0.8 of the speed he wants, so he does not get faster than without it. Below 3 to 6 m/s it waits until he faces the new way, unless it is braking him. It is weaker with both feet behind him or his chest far from its lean, and half as strong at 30 fps. It is zero with the pads down, while he is shaken and while two athletes touch, fades in the last 0.15 s before that, and from 1 to 0.5 s before it stops driving him at the other one. All of these are estimates found by trying.
+
+What it does and what it costs:
+
+- In a 90 degree cut 46 to 50% of the change comes from this push and 23% from the help above. His own legs do about a quarter. He does not skate more.
+- From standing he has 4 m/s after 0.47 s and covers 9.1 m in 1.76 s. The top speed is the same. He falls no more often than without it, also when he turns right round with the ball: 4 of 96 against 3 of 96.
+- **Both arrive about 1 m/s faster and hold on less.** Of the tackles, 44 to 52% are held for a quarter second, against 81%.
+- A scripted runner who only runs diagonally away from the defender is tackled in 1 of 60 carries. Without quick feet it is 2 of 60, but he is touched and forced out of bounds more often. So the computer cuts off that way badly either way.
+- With it on, `NoHelpInAHit`, `StiffArmGainsGround` and other tests can fail, because the two meet somewhere else.
 
 A change that should not matter at all moves the falls by two or three, so compare more than one run before believing a difference that small.
 
@@ -124,16 +135,16 @@ What comes of it at 60 fps. Measure again with `lev.MeasureStiffArm 60 free` (al
 
 | Computer's defender against a runner, starting this far ahead of him and 2.5 m to the side, 24 tries each (`mix 24 7001`) | Carrier went down, of 24 | Carried, m |
 |---|---|---|
-| Free side, 2.0 m | 18, 17 | 7.6, 8.4 |
-| Free side, 2.5 m | 20, 14 | 6.7, 9.8 |
-| Free side, 3.5 m | 24, 23 | 3.9, 4.6 |
-| Free side, 5.0 m | 24, 24 | 4.1, 4.2 |
-| Ball side, 2.0 m | 15, 17 | 8.3, 7.9 |
-| Ball side, 2.5 m | 16, 12 | 9.2, 10.7 |
-| Ball side, 3.5 m | 23, 23 | 5.0, 4.8 |
-| Ball side, 5.0 m | 24, 23 | 4.5, 5.0 |
+| Free side, 2.0 m | 14, 13 | 12.0, 12.6 |
+| Free side, 2.5 m | 19, 15 | 7.2, 9.9 |
+| Free side, 3.5 m | 21, 21 | 5.8, 6.3 |
+| Free side, 5.0 m | 23, 24 | 5.4, 4.5 |
+| Ball side, 2.0 m | 8, 8 | 15.7, 15.8 |
+| Ball side, 2.5 m | 17, 18 | 9.2, 8.4 |
+| Ball side, 3.5 m | 21, 22 | 6.7, 6.3 |
+| Ball side, 5.0 m | 23, 22 | 5.3, 5.9 |
 
-Single rows move by several falls from seed to seed, so go by the sums. So it keeps off a slow tackler, and it helps against someone who comes from the free side and starts about 2.5 m ahead. On the ball side it does nothing certain. **Against a defender who starts face to face, as in every carry of the game, it costs the runner about 2 m**: 7.6 m without it and 5.9 m with it over 200 carries each of a scripted runner, who scored in 20% and 7% of them. The cause is not known yet. Holding the arm up all the time does not make him fall more: 9 times in 60 tries of changing direction for 10 s with the ball, against 14 without it. It ought to do more than that. Someone who gets hold of the arm still pulls him in. At 30 fps it comes too late to help much.
+Single rows move by several falls from seed to seed, so go by the sums. So it keeps off a slow tackler, and it helps against someone who comes from the free side and starts about 2.5 m ahead. On the ball side it does nothing certain. **Against a defender who starts face to face, as in every carry of the game, it costs the runner ground**: 5.7 m without it and 5.5 m with it over 1050 carries each of a scripted runner who cuts 4 m before the defender, and 2.7 m if he cuts at 5.5 m, where he scores in 58% of carries without it. The two close at about 8 m/s, so the hand meets the man only 40 to 60 ms before the bodies do, and the level push at someone who dives in comes back and tips the runner over backwards. Pushing 27 degrees higher cured that, but only because the hand slid off over his shoulder, so it is not in (branch `trial/stiff`). Holding the arm up all the time does not make him fall more: 9 times in 60 tries of changing direction for 10 s with the ball, against 14 without it. It ought to do more than that. Someone who gets hold of the arm still pulls him in. At 30 fps it comes too late to help much.
 
 **Wrapping up.** While a player means to wrap, his arms go wide around the nearest opponent in front of him and close behind his back: around the waist, or around the hips and thighs when his pads are low. He begins with someone less than 53 degrees from straight ahead, goes on reaching until that one is about 100 degrees round, and turns his shoulders up to 40 degrees towards someone who comes past him the other way. He does not do that for someone who runs across in front of him or away from him, because turned shoulders cost him the stride he needs to catch him. Before, his arms dropped as soon as the runner was beside him. A hand or forearm closes only on what it has really touched and is still against. It takes hold of an arm only when that arm has stopped it for a moment. Both arms then pull in with their own muscles. A hand that comes off needs half a second before it can close again. A tackler who falls hangs on, and for two seconds keeps reaching for the one he was already reaching for, whichever way he lands. After that he only keeps the hold he has.
 
@@ -264,11 +275,12 @@ A low player leans further and pushes lower, so they win against an equal oppone
 | Simplification | Consequence | Replace with |
 |---|---|---|
 | A runner is helped to stay level and to move, unless he touches another athlete | He runs, cuts and recovers better than his legs can | Better use of the legs, then `lev.Help 0` for good |
+| Quick feet (`lev.Push`, off by default) push a runner from nowhere | He turns and starts sooner than any feet could | Better use of the legs, or a system of its own for running |
 | On the run, the push of a leg and the pull that keeps it in shape are each limited to the strength of a joint, but not their sum | For moments a joint does more than its strength, in theory up to twice as much. Held to 1.5 times he fell in 6 of 64 drills, held to 1.3 times in 21 | One limit for both, once the legs waste less |
 | On the run, only a foot on the turf carries him, not one that comes down on someone | He has nothing to push with for a moment. It happened about once in eight carries, for two frames | A contact check under each foot |
 | On the run, legs pass through each other, and hands and forearms through the thighs and hips | He never trips over his own feet | Finer steering of the swinging leg |
-| Only a low carrier changes to short steps when he is hit. An upright one goes on running | He has no answer to a push and falls over whoever he meets | Feeling the push in every stride |
-| Running tops out near 6 m/s | Slower than a real ball carrier, who reaches 8 to 9 | A stronger, longer stride |
+| Only a low carrier who was standing or stepping changes to short steps when he is hit. Everybody else goes on running | He has no answer to a push, and most hits still end with him on the ground | Feeling the push in every stride |
+| Running tops out near 7.7 m/s | Slower than a real ball carrier, who reaches 8 to 9 | A stronger, longer stride |
 | The ball's air forces are worked out once per frame | A throw flies a little differently at another frame rate | Working them out in every physics step |
 | A blocker moves sideways slowly: 0.4 to 0.5 m in the first 1.2 s | A quick rusher gets around him | Better sideways steps |
 | A blocker who drives a tall man back usually falls forward within three seconds | He wins the ground but not always the play | Bringing his feet along faster |
@@ -298,7 +310,7 @@ A low player leans further and pushes lower, so they win against an equal oppone
 
 `Leverage.Body.*` checks the jointed athlete: it stands on its own legs, absorbs a 20 Ns shove from any side without a step, catches 50 to 75 Ns by stepping at 30, 60 and 120 fps, brings its feet back together afterwards, throws its arms outwards, goes down from 200 Ns, gets the same shove at any frame rate, and its knees and elbows never bend backwards. Knocked over in four directions it gets up within 8 s and runs on in more than half of the tries (at 30 fps in a few), without any help, and the referee still knows that it was down. No joint works harder than its strength while it gets up, and a moment between two keys does not make it give up. It stays down when it does not want to go anywhere, or when two hands hold it, and it can take hold of someone again after getting up. **That last one, `WrapsAgainAfterGettingUp`, fails for now:** it asks for 4 of 6 tries and gets 3, because he does not get up often enough in time.
 
-`Leverage.Run.*` lets it run, cut and stop at 30, 60 and 120 fps, upright and low and facing several ways, and asks for it to stay up in at least three of four (half at 30 fps, where it falls more), checks that the help stays within its limits, and that there is none while two athletes touch. `Leverage.Run.AnswersQuickly` asks for 4 m/s within a second and for half of a 90 degree cut within 1.1 seconds, in the middle one of eight tries. `LowDrivesOnThroughAHit` asks a low carrier to go on for more than 1.5 m after a hit and to still move half a second later, and `LowGivesLessGroundFromAStand` compares him with an upright one over 48 tries each.
+`Leverage.Run.*` lets it run, cut and stop at 30, 60 and 120 fps, upright and low and facing several ways, and asks for it to stay up in at least three of four (half at 30 fps, where it falls more), checks that the help stays within its limits, and that there is none while two athletes touch. `Leverage.Run.AnswersQuickly` asks for 4 m/s within a second and for half of a 90 degree cut within 1.1 seconds, in the middle one of eight tries. `PushesHardFromTheFirstStep` asks for 4 m/s within 0.7 s, and within 0.9 s after a stop. `StaysUpWeaving` allows 8 falls in 40 tries of changing direction all the time. `QuickFeetCutSooner` checks that quick feet are worth something, keep to their limit, are zero in touch and do not cost him his feet when he turns right round. `LowDrivesOnThroughAHit` asks a low carrier to go on for more than 1.5 m after a hit and to still move half a second later, and `LowGivesLessGroundFromAStand` compares him with an upright one over 48 tries each.
 
 `Leverage.Posture.*` checks at 30, 60 and 120 fps that the head answers a key within 0.11 s, before the shoulders and then the hips, that the shoulders and arms go against the legs, less when he jogs, that the gaze stays level, and that someone who waits for an opponent bends his knees, watches him and can still take a shove.
 
