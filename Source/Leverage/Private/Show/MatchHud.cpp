@@ -319,6 +319,10 @@ void AMatchHud::DrawSwitches()
 		Fill(Right - Wide, BoardTop, Wide, 50, Dark);
 		Write(Switched, Right - 20, BoardTop + 9, 26, Paper, 1);
 	}
+	else if (bQuickFeet)
+	{
+		Write(TEXT("Quick feet"), Middle * 2 - 68, BoardTop + 12, 20, Paper, 1); // it changes how the game plays, so it stays on the screen
+	}
 }
 
 void AMatchHud::DrawWelcome()

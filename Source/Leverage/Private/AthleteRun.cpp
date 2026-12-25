@@ -60,6 +60,7 @@ namespace
 	constexpr double CutLeanPerG = 0.2;     // the legs swing across in a cut and throw the trunk over further by themselves
 	constexpr double LowLeanDeg = 30;       // with the pads all the way down
 	constexpr double DuckLeanDeg = 40;      // ducking he gets under the hit with his trunk, not with his knees
+	constexpr double DuckCutLeanDeg = 20;   // in a cut, where he trips over his own feet with more
 	constexpr double DuckHitLeanDeg = 10;   // with someone on him. Nothing helps to hold the trunk up there, and he would topple over the man he meets
 
 	// Rhythm
@@ -169,9 +170,12 @@ namespace
 	constexpr double PushFadeSeconds = 0.15; // before he could touch someone
 	constexpr double PushIntoFromSeconds = 1; // before that, when it stops driving him at the other one. To the side it goes on
 	constexpr double PushIntoToSeconds = 0.5;
-	constexpr double PushSlowMps = 2;       // slower than this, his legs cannot come round as fast as it would push him
-	constexpr double PushFastMps = 4;
-	constexpr double PushAstray = 0.7;      // so that much of it waits until he faces the way he wants to go
+	constexpr double PushSlowMps = 3;       // slower than this, his legs cannot come round as fast as it would push him, so it waits until he faces the new way
+	constexpr double PushFastMps = 6;
+	constexpr double PushFacingFrom = 0.3;  // cosine between where he faces and where it pushes, when it stops waiting
+	constexpr double PushFacingTo = 0.95;
+	constexpr double PushBrakesMps = 1.5;   // still the old way: while he goes back faster than this it brakes him and waits for nothing
+	constexpr double PushRoughly = 0.5;     // of it at 30 fps, where he answers too late for more
 	constexpr double PushBeyondFromM = 0.05; // in front of both feet
 	constexpr double PushBeyondToM = 0.2;
 	constexpr double PushBackSeconds = 0.3; // that his own speed takes to bring him back over them, while he brakes
@@ -350,8 +354,8 @@ void AAthlete::PushOn(const FSense& Body, float DeltaSeconds)
 	const FVector2D Missing = Way * FMath::Max(0.0, Wanted.Size() * PushToShare - Along) - (Velocity - Way * Along);
 	const FVector2D Aim = Missing.GetSafeNormal();
 	const double Needed = FMath::SmoothStep(PushFromMps, PushFullMps, Missing.Size());
-	const double Slow = 1 - FMath::SmoothStep(PushSlowMps, PushFastMps, Velocity.Size());
-	const double Faces = 1 - PushAstray * Slow * (1 - FMath::Clamp(FVector2D(Heading) | Aim, 0.0, 1.0));
+	const double Slow = (1 - FMath::SmoothStep(PushSlowMps, PushFastMps, Velocity.Size())) * FMath::SmoothStep(-PushBrakesMps, 0.0, Along);
+	const double Faces = 1 - Slow * (1 - FMath::SmoothStep(PushFacingFrom, PushFacingTo, FVector2D(Heading) | Aim));
 	// With both feet behind him already it would only push him over. While he brakes, his own speed still brings him back over them.
 	const FVector2D Middle(Body.Mass);
 	const double Beyond = FMath::Min((Middle - Body.Foot[0]) | Aim, (Middle - Body.Foot[1]) | Aim) + FMath::Min(0.0, Velocity | Aim) * PushBackSeconds;
@@ -360,9 +364,9 @@ void AAthlete::PushOn(const FSense& Body, float DeltaSeconds)
 	FVector2D Towards = FVector2D::ZeroVector;
 	const double Meeting = SecondsToMeeting(Towards);
 	const double Free = FMath::Clamp(Meeting / PushFadeSeconds, 0.0, 1.0) * Steady * Faces;
-	const double Most = QuickPushN * Share / 100;
+	const double Most = QuickPushN * Share * FMath::Lerp(PushRoughly, 1.0, Finely) / 100;
 	FVector2D Wish = Aim * (Most * Needed * Free);
-	// Nobody hits harder because of it.
+	// Shortly before they meet it stops driving him at the other one. Both still arrive about 1 m/s faster, because they got up to speed sooner.
 	Wish -= Towards * (FMath::Max(0.0, Wish | Towards) * (1 - FMath::SmoothStep(PushIntoToSeconds, PushIntoFromSeconds, Meeting)));
 	// It comes and goes within a moment, not from one frame to the next.
 	Pushing = Clamped(Pushing + Clamped(Wish - Pushing, Most * DeltaSeconds / PushRampSeconds), Most * Free);
@@ -690,7 +694,7 @@ void AAthlete::Drive(const FSense& Body, const FVector2D& Acceleration, const FV
 
 	// Lean into the push, as a runner does.
 	const FVector2D LeanAim = Clamped(Acceleration * (FMath::Lerp(LeanPerG, FMath::Lerp(HardLeanPerG, CutLeanPerG, Cutting), Hard) / SimUnits::GravityMps2), 0.5) + FVector2D(Heading) * FMath::DegreesToRadians(LeanDeg) * FMath::Clamp(Body.Velocity.Size2D() / 4, 0.0, 1.0)
-		+ FVector2D(Heading) * FMath::DegreesToRadians((IsDucking() ? InTouch > 0.f ? DuckHitLeanDeg : DuckLeanDeg : LowLeanDeg) * Intent.PadLevel);
+		+ FVector2D(Heading) * FMath::DegreesToRadians((IsDucking() ? InTouch > 0.f ? DuckHitLeanDeg : FMath::Lerp(DuckLeanDeg, DuckCutLeanDeg, Cutting) : LowLeanDeg) * Intent.PadLevel);
 	RunLean = FMath::Vector2DInterpTo(RunLean, LeanAim, DeltaSeconds, 8.f);
 	const FQuat Upright = FRotationMatrix::MakeFromXZ(Heading, FVector::UpVector).ToQuat();
 	const FQuat TrunkAim = FQuat::MakeFromRotationVector(FVector(-RunLean.Y, RunLean.X, 0)) * Upright;

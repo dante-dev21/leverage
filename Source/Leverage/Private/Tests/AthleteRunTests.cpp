@@ -227,7 +227,7 @@ bool FRunFirstStepsTest::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunQuickFeetTest, "Leverage.Run.QuickFeetCutSooner", PhysicsTestFlags)
 bool FRunQuickFeetTest::RunTest(const FString&)
 {
-	// The switch lev.Push adds a push from nowhere. It has to be worth something, keep to its limit, and win nobody a tackle.
+	// The switch lev.Push adds a push from nowhere. It has to be worth something, keep to its limit, do nothing while two athletes touch, and not cost him his feet when he turns right round.
 	constexpr int32 Tries = 8;
 	constexpr double Never = 3;
 	constexpr double LimitN = 450;
@@ -265,6 +265,23 @@ bool FRunQuickFeetTest::RunTest(const FString&)
 		TestTrue(TEXT("Pushes only when it is on, and within the limit"), bOn ? Most > 0 && Most < LimitN * 1.01 : Most == 0);
 	}
 	TestTrue(TEXT("Cuts clearly sooner with it"), Half[1] < Half[0] - 0.15);
+
+	// Right round at full speed, with the ball. A push that does not wait for his feet put him down in about half of these. Without any he goes down in about one of 25.
+	constexpr int32 Rounds = 24;
+	int32 Down = 0;
+	for (int32 Try = 0; Try < Rounds; ++Try)
+	{
+		FRunField Drill(60, 20.f + Try * 360.f / Rounds, 1);
+		Drill.Athlete->TakeBall(Drill.Field.World->SpawnActor<AFootball>(Drill.Athlete->GetActorLocation() + Drill.Athlete->GetActorRightVector() * 60, FRotator::ZeroRotator));
+		Drill.Run(0.3);
+		Drill.Athlete->Intent.Move = Drill.Direction(0);
+		Drill.Run(2 + Try * 0.045);
+		Drill.Athlete->Intent.Move = Drill.Direction(180);
+		Drill.Run(3.5);
+		Down += Drill.Athlete->HasFallen();
+	}
+	AddInfo(FString::Printf(TEXT("Quick feet on, right round with the ball: fell in %d of %d"), Down, Rounds));
+	TestTrue(TEXT("Keeps his feet when he turns right round"), Down <= 5);
 
 	// Two who run into each other: both are pushed on the way, and neither while they touch.
 	int32 Frames = 0;
