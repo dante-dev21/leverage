@@ -2,6 +2,8 @@
 #include "Football.h"
 #include "SimUnits.h"
 #include "Components/PrimitiveComponent.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/ScopeExit.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -219,6 +221,76 @@ bool FRunFirstStepsTest::RunTest(const FString&)
 		TestTrue(TEXT("Gets going quickly"), First[Tries / 2] < 0.7);
 		TestTrue(TEXT("also when he has just stopped"), Again[Tries / 2] < 0.9);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRunQuickFeetTest, "Leverage.Run.QuickFeetCutSooner", PhysicsTestFlags)
+bool FRunQuickFeetTest::RunTest(const FString&)
+{
+	// The switch lev.Push adds a push from nowhere. It has to be worth something, keep to its limit, and win nobody a tackle.
+	constexpr int32 Tries = 8;
+	constexpr double Never = 3;
+	constexpr double LimitN = 450;
+	IConsoleVariable* Push = IConsoleManager::Get().FindConsoleVariable(TEXT("lev.Push"));
+	const float Was = Push->GetFloat();
+	ON_SCOPE_EXIT { Push->Set(Was, ECVF_SetByConsole); };
+	double Half[2];
+	for (const bool bOn : {false, true})
+	{
+		Push->Set(bOn ? 1.f : 0.f, ECVF_SetByConsole);
+		TArray<double> Cut;
+		int32 Up = 0;
+		double Most = 0;
+		for (int32 Try = 0; Try < Tries; ++Try)
+		{
+			FRunField Drill(60, 130.f + Try * 360.f / Tries, 1.3);
+			Drill.Athlete->Intent.Move = Drill.Direction(0);
+			Drill.Run(2.5 + Try * 0.045);
+			const double Before = Drill.Speed(0);
+			Drill.Athlete->Intent.Move = Drill.Direction(90);
+			double At = Never;
+			for (int32 Frame = 1; Frame <= Never * 60; ++Frame)
+			{
+				Drill.Run(1.0 / 60);
+				Most = FMath::Max(Most, Drill.Athlete->PushForceN().Size());
+				At = At == Never && Before - Drill.Speed(0) + Drill.Speed(90) > Before ? Frame / 60.0 : At;
+			}
+			Cut.Add(At);
+			Up += !Drill.Athlete->HasFallen();
+		}
+		Cut.Sort();
+		Half[bOn] = Cut[Tries / 2];
+		AddInfo(FString::Printf(TEXT("Quick feet %s: half of a 90 degree cut after %.2f s (%.2f to %.2f), up in %d of %d, pushed with up to %.0f N"), bOn ? TEXT("on") : TEXT("off"), Half[bOn], Cut[0], Cut.Last(), Up, Tries, Most));
+		TestTrue(TEXT("Stays up"), Up >= Tries - 1);
+		TestTrue(TEXT("Pushes only when it is on, and within the limit"), bOn ? Most > 0 && Most < LimitN * 1.01 : Most == 0);
+	}
+	TestTrue(TEXT("Cuts clearly sooner with it"), Half[1] < Half[0] - 0.15);
+
+	// Two who run into each other: both are pushed on the way, and neither while they touch.
+	int32 Frames = 0;
+	int32 Pushed = 0;
+	double Before = 0;
+	for (const double Aside : {-0.2, 0.0, 0.2})
+	{
+		FPairField Pair(8, 40, 60, 0, Aside);
+		Pair.Run(1);
+		Pair.Tackler->Intent.Move = Pair.Direction(0);
+		Pair.Runner->Intent.Move = Pair.Direction(180);
+		bool bTouched = false;
+		Pair.Run(2, [&]
+		{
+			const double Now = FMath::Max(Pair.Tackler->PushForceN().Size(), Pair.Runner->PushForceN().Size());
+			// What a body feels in one frame it knows in the next.
+			Frames += bTouched;
+			Pushed += bTouched && Now > 0;
+			Before = bTouched ? Before : FMath::Max(Before, Now);
+			bTouched = Touching(*Pair.Tackler, *Pair.Runner);
+		});
+	}
+	AddInfo(FString::Printf(TEXT("%d frames in touch, pushed in %d of them, with up to %.0f N before that"), Frames, Pushed, Before));
+	TestTrue(TEXT("They met"), Frames > 10);
+	TestTrue(TEXT("and were pushed on the way"), Before > 0);
+	TestEqual(TEXT("Frames with a push while touching"), Pushed, 0);
 	return true;
 }
 

@@ -51,6 +51,12 @@ bool AMatchShow::WantsReplays()
 	return CVarReplay.GetValueOnGameThread();
 }
 
+bool AMatchShow::WantsQuickFeet()
+{
+	const IConsoleVariable* Push = IConsoleManager::Get().FindConsoleVariable(TEXT("lev.Push"));
+	return Push && Push->GetFloat() > 0;
+}
+
 bool AMatchShow::IsReplaying() const
 {
 	return Replay && Replay->IsPlaying();
@@ -74,7 +80,7 @@ bool AMatchShow::PressedAnything(const APlayerController& Player, bool bMouseToo
 	{
 		return false;
 	}
-	static const TSet<FKey> Others = {EKeys::M, EKeys::V, LevelKeys[0], LevelKeys[1], LevelKeys[2], EKeys::Gamepad_LeftStick_Up, EKeys::Gamepad_LeftStick_Down, EKeys::Gamepad_LeftStick_Left, EKeys::Gamepad_LeftStick_Right,
+	static const TSet<FKey> Others = {EKeys::M, EKeys::V, EKeys::B, LevelKeys[0], LevelKeys[1], LevelKeys[2], EKeys::Gamepad_LeftStick_Up, EKeys::Gamepad_LeftStick_Down, EKeys::Gamepad_LeftStick_Left, EKeys::Gamepad_LeftStick_Right,
 		EKeys::Gamepad_RightStick_Up, EKeys::Gamepad_RightStick_Down, EKeys::Gamepad_RightStick_Left, EKeys::Gamepad_RightStick_Right};
 	TArray<FKey> Keys;
 	EKeys::GetAllKeys(Keys);
@@ -93,6 +99,14 @@ void AMatchShow::ReadKeys(APlayerController* Player)
 	if (Player && Player->WasInputKeyJustPressed(EKeys::V))
 	{
 		CVarReplay->Set(!WantsReplays(), ECVF_SetByConsole);
+	}
+	if (Player && Player->WasInputKeyJustPressed(EKeys::B))
+	{
+		// It only turns the switch. The athletes read it, and do the rest themselves.
+		if (IConsoleVariable* Push = IConsoleManager::Get().FindConsoleVariable(TEXT("lev.Push")))
+		{
+			Push->Set(WantsQuickFeet() ? 0.f : 1.f, ECVF_SetByConsole);
+		}
 	}
 	for (int32 Level = 0; Player && Level < 3; ++Level)
 	{

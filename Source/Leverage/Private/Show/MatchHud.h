@@ -54,6 +54,7 @@ private:
 	float Middle = 0;
 	bool bSound = true;
 	bool bReplays = true;
+	bool bQuickFeet = false;
 	int32 Level = 1;
 	double SwitchedAt = -100;
 	FString Switched; // what a key just did

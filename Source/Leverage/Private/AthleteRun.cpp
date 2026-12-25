@@ -5,6 +5,7 @@
 #include "SimUnits.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
 #include "HAL/IConsoleManager.h"
 
@@ -14,6 +15,7 @@ using namespace AthleteParts;
 namespace
 {
 	TAutoConsoleVariable<float> CVarHelp(TEXT("lev.Help"), 1.f, TEXT("How much of the balancing help a running body may use, 0 to 1."));
+	TAutoConsoleVariable<float> CVarPush(TEXT("lev.Push"), 0.f, TEXT("Quick feet: a push from nowhere that turns and starts a runner sooner than his feet can, 0 to 1. The B key switches it in one on one."));
 
 	// Speed
 	constexpr double RoughSpeedMps = 7;     // at 30 fps he steers his legs too coarsely for more, whatever his top speed
@@ -155,6 +157,26 @@ namespace
 	constexpr double HelpLiftN = 300;
 	constexpr double HelpTiltNm = 500;      // against tipping
 	constexpr double HelpTurnNm = 200;
+	// Quick feet, lev.Push: a second push from nowhere, off unless the player turns it on. See docs/PHYSICS.md.
+	constexpr double QuickPushN = 450;      // at most, on 100 kg, the same for both players
+	constexpr double PushToShare = 0.8;     // of the speed he wants, that it helps him to. His legs alone bring him further than that
+	constexpr double PushFromMps = 0.5;     // still to change, when it begins
+	constexpr double PushFullMps = 1.5;     // and when all of it is there
+	constexpr double PushRampSeconds = 0.03; // to come and to go
+	constexpr double PushSparesLegs = 0.3;  // of the push, that the legs do less. Legs that do all they can as well make him fall
+	constexpr double PushStanceShare = 1;   // of the next step on the ground, that the foot is placed for the push
+	constexpr double TouchM = 1;            // from middle to middle, when arms begin to reach
+	constexpr double PushFadeSeconds = 0.15; // before he could touch someone
+	constexpr double PushIntoFromSeconds = 1; // before that, when it stops driving him at the other one. To the side it goes on
+	constexpr double PushIntoToSeconds = 0.5;
+	constexpr double PushSlowMps = 2;       // slower than this, his legs cannot come round as fast as it would push him
+	constexpr double PushFastMps = 4;
+	constexpr double PushAstray = 0.7;      // so that much of it waits until he faces the way he wants to go
+	constexpr double PushBeyondFromM = 0.05; // in front of both feet
+	constexpr double PushBeyondToM = 0.2;
+	constexpr double PushBackSeconds = 0.3; // that his own speed takes to bring him back over them, while he brakes
+	constexpr double PushTippedFromDeg = 15; // off the way he means to lean
+	constexpr double PushTippedToDeg = 40;
 	constexpr double LeanOnAhead = 0.5;     // cosine from straight ahead. Someone beside him is nothing to lean on
 	constexpr double LeanOnNm = 300;        // how far a tackler's push may go beyond what keeps him level, because he leans on the man he has met
 	constexpr double HelpSplit = 0.5;       // between helping the body stay level and helping it move
@@ -291,6 +313,67 @@ FVector2D AAthlete::WantedAcceleration(const FVector2D& Velocity) const
 	return Clamped(Acceleration, Share * Profile.CleatFriction * SimUnits::GravityMps2);
 }
 
+double AAthlete::SecondsToMeeting(FVector2D& Towards) const
+{
+	double Soonest = UE_BIG_NUMBER;
+	for (TActorIterator<AAthlete> It(GetWorld()); It; ++It)
+	{
+		if (*It != this)
+		{
+			const FVector2D To = FVector2D(It->CentreOfMass() - CentreOfMass()) * SimUnits::MPerCm;
+			const double Closing = FVector2D(CentreOfMassVelocity() - It->CentreOfMassVelocity()) * SimUnits::MPerCm | To.GetSafeNormal();
+			const double Seconds = FMath::Max(0.0, To.Size() - TouchM) / FMath::Max(Closing, 0.1);
+			if (Seconds < Soonest)
+			{
+				Soonest = Seconds;
+				Towards = To.GetSafeNormal();
+			}
+		}
+	}
+	return Soonest;
+}
+
+void AAthlete::PushOn(const FSense& Body, float DeltaSeconds)
+{
+	// Not with the pads down: bent over like that it makes him fall when he turns.
+	const double Share = FMath::Clamp(CVarPush.GetValueOnGameThread(), 0.f, 1.f) * (1 - FMath::Clamp(Intent.PadLevel, 0.f, 1.f));
+	if (Share <= 0 || InTouch > 0.f || Shaky > 0.f)
+	{
+		Pushing = FVector2D::ZeroVector;
+		return;
+	}
+	const FVector2D Velocity(Body.Velocity);
+	// Running straight on he never gets as fast as he wants, so ahead it helps him only up to a speed that he reaches anyway.
+	const FVector2D Wanted = WantedVelocity();
+	const FVector2D Way = Wanted.GetSafeNormal();
+	const double Along = Velocity | Way;
+	const FVector2D Missing = Way * FMath::Max(0.0, Wanted.Size() * PushToShare - Along) - (Velocity - Way * Along);
+	const FVector2D Aim = Missing.GetSafeNormal();
+	const double Needed = FMath::SmoothStep(PushFromMps, PushFullMps, Missing.Size());
+	const double Slow = 1 - FMath::SmoothStep(PushSlowMps, PushFastMps, Velocity.Size());
+	const double Faces = 1 - PushAstray * Slow * (1 - FMath::Clamp(FVector2D(Heading) | Aim, 0.0, 1.0));
+	// With both feet behind him already it would only push him over. While he brakes, his own speed still brings him back over them.
+	const FVector2D Middle(Body.Mass);
+	const double Beyond = FMath::Min((Middle - Body.Foot[0]) | Aim, (Middle - Body.Foot[1]) | Aim) + FMath::Min(0.0, Velocity | Aim) * PushBackSeconds;
+	const double Tipped = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Parts[Chest]->GetUpVector() | FVector(RunLean, 1).GetSafeNormal(), -1.0, 1.0)));
+	const double Steady = (1 - FMath::SmoothStep(PushBeyondFromM, PushBeyondToM, Beyond)) * (1 - FMath::SmoothStep(PushTippedFromDeg, PushTippedToDeg, Tipped));
+	FVector2D Towards = FVector2D::ZeroVector;
+	const double Meeting = SecondsToMeeting(Towards);
+	const double Free = FMath::Clamp(Meeting / PushFadeSeconds, 0.0, 1.0) * Steady * Faces;
+	const double Most = QuickPushN * Share / 100;
+	FVector2D Wish = Aim * (Most * Needed * Free);
+	// Nobody hits harder because of it.
+	Wish -= Towards * (FMath::Max(0.0, Wish | Towards) * (1 - FMath::SmoothStep(PushIntoToSeconds, PushIntoFromSeconds, Meeting)));
+	// It comes and goes within a moment, not from one frame to the next.
+	Pushing = Clamped(Pushing + Clamped(Wish - Pushing, Most * DeltaSeconds / PushRampSeconds), Most * Free);
+	// Every part gets its share by weight, so that it does not tip him over. For the body it is as if the field sloped.
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		Parts[Index]->AddForce(FVector(Pushing * MassKg * Segments()[Index].MassFraction, 0) * SimUnits::UEForcePerN);
+	}
+	PushedN = FVector(Pushing * MassKg, 0);
+}
+
 void AAthlete::StartRun(const FSense& Body)
 {
 	bRunning = true;
@@ -309,6 +392,7 @@ void AAthlete::StartRun(const FSense& Body)
 	FlightTime = 0.f;
 	SwingTime[Swing] = 0.f;
 	Drift = FVector2D::ZeroVector;
+	Pushing = FVector2D::ZeroVector;
 	RunLean = FVector2D(Parts[Chest]->GetUpVector()); // as he stands, not as he ended the last run
 	SwingSide = INDEX_NONE;
 	GatherSide = INDEX_NONE;
@@ -482,9 +566,19 @@ void AAthlete::Run(const FSense& Body, float DeltaSeconds)
 	Able = InTouch > 0.f || Shaky > 0.f ? 0.0 : Finely * (bDucks ? 1.0 : FMath::Clamp(1 - Intent.PadLevel / AblePads, 0.0, 1.0));
 	Judge(Velocity, DeltaSeconds);
 	TurnHeading(Velocity, DeltaSeconds);
-	const FVector2D Acceleration = WantedAcceleration(Velocity);
+	PushOn(Body, DeltaSeconds);
+	FVector2D Acceleration = WantedAcceleration(Velocity);
+	if (!Pushing.IsZero())
+	{
+		Acceleration -= Pushing * PushSparesLegs;
+	}
 	Hard = FMath::GetMappedRangeValueClamped(FVector2D(HardFrom, HardTo), FVector2D(0, 1), Acceleration.Size()) * Able;
 	Stride(Body, Acceleration, DeltaSeconds);
+	if (!Pushing.IsZero())
+	{
+		// A foot behind the body lets it fall the way he wants to go. The push already does that.
+		Placing *= 1 - FMath::Min(1.0, Pushing.Size() * 100 / QuickPushN);
+	}
 	FeelStride(DeltaSeconds);
 	bAlert = false;
 	RideHeight = FMath::FInterpConstantTo(RideHeight, static_cast<float>(RunHipM - (bDucks ? DuckDropM : LowDropM) * Intent.PadLevel - FMath::Lerp(HardSinkM, HardCutSinkM, Cutting) * Hard), DeltaSeconds, FMath::Lerp(DropMps, HardDropMps, Hard));
@@ -494,7 +588,13 @@ void AAthlete::Run(const FSense& Body, float DeltaSeconds)
 	{
 		if (Side != StanceSide)
 		{
-			SwingNm += SwingLeg(Side, Body, Acceleration, DeltaSeconds);
+			FSense Then = Body;
+			if (!Pushing.IsZero())
+			{
+				// The push goes on until this foot lands, and while it carries him, so it has to come down for the speed he will have by then.
+				Then.Velocity += FVector(Pushing, 0) * (SecondsToLanding(Side) + StanceNext * PushStanceShare);
+			}
+			SwingNm += SwingLeg(Side, Then, Acceleration, DeltaSeconds);
 		}
 	}
 	Drive(Body, Acceleration, SwingNm, DeltaSeconds);

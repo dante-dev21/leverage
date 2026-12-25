@@ -22,7 +22,7 @@ namespace
 	// What the keys do. The first page and the line at the bottom both read these.
 	const FKeyHelp WithBall[] = {{TEXT("W A S D"), TEXT("run")}, {TEXT("Ctrl"), TEXT("get low and cover the ball")}, {TEXT("Left mouse"), TEXT("hold for a stiff arm")}};
 	const FKeyHelp OnDefense[] = {{TEXT("W A S D"), TEXT("run")}, {TEXT("Ctrl"), TEXT("get low")}, {TEXT("Left mouse"), TEXT("hold to wrap him up")}};
-	const FKeyHelp Always[] = {{TEXT("R"), TEXT("new match")}, {TEXT("M"), TEXT("sound")}, {TEXT("V"), TEXT("replays")}, {TEXT("Tab"), TEXT("body lab")}};
+	const FKeyHelp Always[] = {{TEXT("R"), TEXT("new match")}, {TEXT("M"), TEXT("sound")}, {TEXT("V"), TEXT("replays")}, {TEXT("B"), TEXT("quick feet")}, {TEXT("Tab"), TEXT("body lab")}};
 
 	const TCHAR* const LevelNames[3] = {TEXT("easy"), TEXT("normal"), TEXT("hard")};
 
@@ -299,6 +299,12 @@ void AMatchHud::DrawSwitches()
 		bReplays = !bReplays;
 		SwitchedAt = Now;
 		Switched = bReplays ? TEXT("replays on") : TEXT("replays off");
+	}
+	if (bQuickFeet != AMatchShow::WantsQuickFeet())
+	{
+		bQuickFeet = !bQuickFeet;
+		SwitchedAt = Now;
+		Switched = bQuickFeet ? TEXT("Quick feet: on") : TEXT("Quick feet: off");
 	}
 	if (Level != AOneOnOneReferee::GetLevel())
 	{

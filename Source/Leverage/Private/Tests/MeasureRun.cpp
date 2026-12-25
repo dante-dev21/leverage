@@ -27,6 +27,8 @@ namespace
 		double Noted = 0, SpeedSum = 0, Skate = 0, SkateTime = 0, Air = 0, Help = 0, Lean = 0, Low = MAX_dbl, High = -MAX_dbl, Knee = 0;
 		int32 Contacts = 0;
 		bool bDownBefore[2] = {true, true};
+		double Sliding[2] = {0, 0};
+		TArray<double> Slid; // how far a foot slid over the grass while it was down, one for each step, m
 
 		FDrill(float InRate, float Yaw, float Wait, TArray<FString>* InTrace = nullptr) : Rate(InRate), Facing(0, Yaw, 0), Trace(InTrace)
 		{
@@ -75,10 +77,17 @@ namespace
 					// The slowest point of a rolling foot is the one touching the ground, so test both ends.
 					const UPrimitiveComponent* Foot = Athlete->GetPart(AthleteParts::Feet[Side]);
 					const FVector Ends[2] = {Foot->GetComponentLocation() + Foot->GetForwardVector() * 13 - Foot->GetUpVector() * 4, Foot->GetComponentLocation() - Foot->GetForwardVector() * 13 - Foot->GetUpVector() * 4};
-					Skate += FMath::Min(Foot->GetPhysicsLinearVelocityAtPoint(Ends[0]).Size2D(), Foot->GetPhysicsLinearVelocityAtPoint(Ends[1]).Size2D()) * SimUnits::MPerCm * Dt;
+					const double Slip = FMath::Min(Foot->GetPhysicsLinearVelocityAtPoint(Ends[0]).Size2D(), Foot->GetPhysicsLinearVelocityAtPoint(Ends[1]).Size2D()) * SimUnits::MPerCm * Dt;
+					Skate += Slip;
+					Sliding[Side] += Slip;
 					SkateTime += Dt;
 				}
 				Contacts += bDown && !bDownBefore[Side];
+				if (!bDown && bDownBefore[Side])
+				{
+					Slid.Add(Sliding[Side]);
+				}
+				Sliding[Side] *= bDown;
 				bDownBefore[Side] = bDown;
 				Knee = FMath::Max(Knee, Athlete->BendDeg(AthleteParts::Shanks[Side]));
 			}
@@ -402,7 +411,8 @@ namespace
 		struct FKey { const TCHAR* Name; double Turn; double Effort; };
 		const FKey Keys[] = {{TEXT("cut 45"), 45, 1}, {TEXT("cut 90"), 90, 1}, {TEXT("turn back"), 180, 1}, {TEXT("stop"), 0, 0}};
 		TArray<double> Look[4], Moved[4], Half[4], Most[4], Turned[4], Fast[4];
-		double Lent[4] = {0, 0, 0, 0}, Done[4] = {0, 0, 0, 0};
+		double Lent[4] = {0, 0, 0, 0}, Done[4] = {0, 0, 0, 0}, Pushed[4] = {0, 0, 0, 0}, MostPushed = 0, Air[4] = {0, 0, 0, 0}, Noted[4] = {0, 0, 0, 0}, Leant[4] = {0, 0, 0, 0};
+		TArray<double> Slid[4];
 		int32 Fell[4] = {0, 0, 0, 0};
 		double Twist = 0, HeadSway = 0;
 		for (int32 Moment = 0; Moment < Moments; ++Moment)
@@ -442,10 +452,15 @@ namespace
 				FVector Before = Drill.Velocity();
 				double At[6] = {-1, -1, -1, -1, -1, -1};
 				int32 Frame = 0;
+				// How the feet stay on the grass in the first second.
+				Drill.bNoting = true;
 				Drill.Run(After, [&]
 				{
+					MostPushed = FMath::Max(MostPushed, Drill.Athlete->PushForceN().Size());
+					Drill.bNoting &= Frame < Rate;
 					if (At[3] < 0 && Drill.Athlete->IsUp())
 					{
+						Pushed[Key] += (Drill.Athlete->PushForceN() | Way) / (Drill.Athlete->MassKg * Rate);
 						Lent[Key] += (Drill.Athlete->HelpForceN() | Way) / (Drill.Athlete->MassKg * Rate);
 						Done[Key] += (Drill.Velocity() | Way) - (Before | Way);
 					}
@@ -460,6 +475,10 @@ namespace
 					Reached(5, (Drill.Velocity() | Drill.Direction(Keys[Key].Turn)) > 4);
 					++Frame;
 				});
+				Slid[Key].Append(Drill.Slid);
+				Air[Key] += Drill.Air;
+				Leant[Key] += Drill.Lean;
+				Noted[Key] += Drill.Noted;
 				Fell[Key] += Drill.Athlete->HasFallen();
 				TArray<double>* Lists[6] = {&Look[Key], &Moved[Key], &Half[Key], &Most[Key], &Turned[Key], &Fast[Key]};
 				for (int32 What = 0; What < 6; ++What)
@@ -481,6 +500,14 @@ namespace
 					*Spread(Turned[Key], Moments), *Spread(Fast[Key], Moments), 100 * Lent[Key] / FMath::Max(0.1, Done[Key])));
 			}
 		}
+		for (int32 Key = 0; Key < UE_ARRAY_COUNT(Keys); ++Key)
+		{
+			Slid[Key].Sort();
+			const int32 Of = Slid[Key].Num();
+			Say(FString::Printf(TEXT("%.0f fps %s, first second: a foot on the grass slides %.1f cm a step in the middle one, one in ten over %.1f cm, most %.1f cm (%d steps), in the air %.0f%%, chest leans %.0f deg, %.0f%% of the change came from lev.Push"), Rate, Keys[Key].Name,
+				Of ? Slid[Key][Of / 2] * 100 : 0.0, Of ? Slid[Key][Of * 9 / 10] * 100 : 0.0, Of ? Slid[Key].Last() * 100 : 0.0, Of, 100 * Air[Key] / FMath::Max(0.01, Noted[Key]), Leant[Key] / FMath::Max(0.01, Noted[Key]), 100 * Pushed[Key] / FMath::Max(0.1, Done[Key])));
+		}
+		Say(FString::Printf(TEXT("%.0f fps lev.Push did at most %.0f N"), Rate, MostPushed));
 		TArray<double> To[3];
 		for (const FStart& Start : Starts)
 		{
@@ -519,7 +546,7 @@ namespace
 	{
 		if (Args.Num() < 2)
 		{
-			UE_LOG(LogTemp, Display, TEXT("lev.TraceRun <run|jog|cut|stop|back|weave|hit> <file> [frames per second] [quit]"));
+			UE_LOG(LogTemp, Display, TEXT("lev.TraceRun <run|jog|cut|cut90|stop|back|weave|hit> <file> [frames per second] [quit]"));
 			return;
 		}
 		const FString& What = Args[0];
@@ -530,6 +557,7 @@ namespace
 			Drill.Go(0, What == TEXT("jog") ? 0.5 : 1);
 			Drill.Run(2.5);
 			if (What == TEXT("cut")) { Drill.Go(70); }
+			if (What == TEXT("cut90")) { Drill.Go(90); }
 			if (What == TEXT("stop")) { Drill.Go(0, 0); }
 			if (What == TEXT("back")) { Drill.Go(180); }
 			if (What == TEXT("hit")) { Drill.Athlete->Shove(Drill.Direction(90), 120); }
