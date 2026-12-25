@@ -36,6 +36,10 @@
 
 **17. Sounds are made in code,** like the looks (decision 13): `SoundCraft` works out every wave when the game starts. Nothing to license, nothing binary to merge.
 
+**18. Not for sale.** The game is a hobby project and will not be sold (24 December 2026). Motion recordings whose terms allow only non-commercial use may therefore be used, but are not put into the repository unless their terms allow that too. Decision 4 stays, because the repository is public.
+
+**19. Quick feet are a switch for a comparison by hand, not part of the game.** The first person to play said the runner feels like a tugboat. Better footwork made the starts quicker, but a sharp cut at full speed needs all of the real grip or more to be as quick as he wants it. So `lev.Push`, key B in one on one, adds a second push from nowhere, off by default. That is an exception to rules 2 and 7 in `CLAUDE.md` and to decisions 14 and 16, made for this switch only. It is there to find out how quick is quick enough. It is the same for both players, limited, and zero while they touch. After the comparison one of three things happens: it goes, it stays with its price in tackling dealt with, or running gets a system of its own (open item A). Tests run with it off.
+
 ## Open
 
 **A. How the body moves.** Muscle-driven poses from animation (Physics Control plugin, already enabled), or trained movement policies (Learning Agents plugin, experimental). Standing, stepping and running use neither (decisions 12 and 14). Keep working on the unhelped runner first, and fall back on these if it cannot get there.

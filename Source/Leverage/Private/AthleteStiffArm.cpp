@@ -32,6 +32,10 @@ namespace
 	constexpr double WaistTurnDeg = 15;
 	constexpr double ChestTurnDeg = 25;
 	constexpr double SquareMps = 2;          // from this speed on he keeps his shoulders square
+
+	// With nobody near enough he holds the arm ready: bent, the palm to the front, and out to the side, where the player sees it from behind.
+	const FVector ReadyAt(0.33, 0.2, 0.04);  // from the shoulder: ahead, out and up, m
+	constexpr double ReadyElbowDown = 0.6;   // the elbow points this much down for one to the side
 }
 
 AAthlete* AAthlete::FindToFend(int32 Side) const
@@ -60,11 +64,28 @@ AAthlete* AAthlete::FindToFend(int32 Side) const
 	return Nearest;
 }
 
-void AAthlete::StiffArm(int32 Side, const AAthlete& Other)
+void AAthlete::HoldArmReady(int32 Side)
+{
+	// By the way he faces and not by his chest, which rocks with every step.
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Heading);
+	const FVector Out = Right * Outward[Side];
+	AimPalm(Side, Heading * ReadyAt.X + Out * ReadyAt.Y + FVector::UpVector * ReadyAt.Z, Out - FVector::UpVector * ReadyElbowDown, 1);
+}
+
+void AAthlete::AimPalm(int32 Side, const FVector& ToHand, const FVector& ElbowSide, double HowTense)
 {
 	const FSegmentPlan& Upper = Segments()[UpperArms[Side]];
 	const FSegmentPlan& Lower = Segments()[Forearms[Side]];
-	const double Length = Upper.Joint.Z - Segments()[Hands[Side]].Centre.Z;
+	const FVector From = Shoulder(Side);
+	const ArmReach::FArmPose Arm = ArmReach::SolveArm(From, From + ToHand, ElbowSide, Upper.Joint.Z - Lower.Joint.Z, Lower.Joint.Z - Segments()[Hands[Side]].Centre.Z);
+	AimJoint(UpperArms[Side], Parts[Chest]->GetComponentQuat().Inverse() * Arm.UpperArm, 1, ArmDamping, HowTense);
+	AimJoint(Forearms[Side], Arm.UpperArm.Inverse() * Arm.Forearm, 1, ArmDamping, HowTense);
+	AimJoint(Hands[Side], FQuat(FVector::ForwardVector, FMath::DegreesToRadians(WristDeg * Outward[Side])), 1, ArmDamping, HowTense);
+}
+
+void AAthlete::StiffArm(int32 Side, const AAthlete& Other)
+{
+	const double Length = Segments()[UpperArms[Side]].Joint.Z - Segments()[Hands[Side]].Centre.Z;
 	const FVector From = Shoulder(Side);
 	const FVector Coming = (Other.CentreOfMassVelocity() - CentreOfMassVelocity()) * SimUnits::MPerCm;
 	const FVector To = Other.Parts[Chest]->GetComponentTransform().TransformPositionNoScale(OnChest * SimUnits::CmPerM) * SimUnits::MPerCm + Coming * AimAheadSeconds - From;
@@ -74,10 +95,7 @@ void AAthlete::StiffArm(int32 Side, const AAthlete& Other)
 	// elbow locked, so that his weight runs down the bones. The elbow points out and the palm forward.
 	bArmOut = bArmOut ? To.Size() < Length + LetGoM : To.Size() + FVector::DotProduct(Coming, Way) * ThrustSeconds < Length;
 	const FVector ElbowSide = Parts[Chest]->GetRightVector() * Outward[Side] - FVector(0, 0, 0.3);
-	const ArmReach::FArmPose Arm = ArmReach::SolveArm(From, From + Way * (bArmOut ? 2 * Length : DrawnBackM), ElbowSide, Upper.Joint.Z - Lower.Joint.Z, Lower.Joint.Z - Segments()[Hands[Side]].Centre.Z);
-	AimJoint(UpperArms[Side], Parts[Chest]->GetComponentQuat().Inverse() * Arm.UpperArm, 1, ArmDamping, Tension);
-	AimJoint(Forearms[Side], Arm.UpperArm.Inverse() * Arm.Forearm, 1, ArmDamping, Tension);
-	AimJoint(Hands[Side], FQuat(FVector::ForwardVector, FMath::DegreesToRadians(WristDeg * Outward[Side])), 1, ArmDamping, Tension);
+	AimPalm(Side, Way * (bArmOut ? 2 * Length : DrawnBackM), ElbowSide, Tension);
 
 	const double Turn = 1 - FMath::Clamp(CentreOfMassVelocity().Size2D() * SimUnits::MPerCm / SquareMps, 0.0, 1.0);
 	if (Turn > 0)

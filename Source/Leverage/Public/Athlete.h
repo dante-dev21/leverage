@@ -84,6 +84,10 @@ public:
 	/** Any push on the body that did not come through its joints or from touching something, averaged over the last frame. Zero means every step is real. */
 	FVector HelpForceN() const { return HelpN; }
 	FVector HelpTorqueNm() const { return HelpNm; }
+	/** The push of lev.Push, on all of the body, over the last frame. It comes from nowhere, and is not in HelpForceN. */
+	FVector PushForceN() const { return PushedN; }
+	/** What the leg on the ground works to push the body with on the run. Zero in the air and once he falls. */
+	FVector LegPushN() const { return LegN; }
 
 	/** What the body weighs. Profile.MassKg follows this. */
 	UPROPERTY(EditAnywhere) float MassKg = 100.f;
@@ -199,10 +203,16 @@ private:
 	/** Aims an arm so that its hand goes to a place, in metres. */
 	void AimArm(int32 Side, const FVector& Hand, const FVector& ElbowSide, double HandBendDeg, double Strength, double Damping);
 	void ReachAround(int32 Side);
+	/** How far to turn the shoulders to face the one he wants to wrap, rad. */
+	double TurnToTackle() const;
 	void PullIn(int32 Side);
 	void MeetContact(int32 Side, const AAthlete& Other);
 	/** The nearest other athlete that the free arm could keep away. */
 	AAthlete* FindToFend(int32 Side) const;
+	/** Holds the free arm up in front, bent, while nobody is near enough to push away. */
+	void HoldArmReady(int32 Side);
+	/** Aims an arm so that its hand goes to a place, given from the shoulder in metres, with the palm to the front. How tense scales the stiffness, not the strength. */
+	void AimPalm(int32 Side, const FVector& ToHand, const FVector& ElbowSide, double HowTense);
 	/** Thrusts the arm out straight at an opponent's chest and locks the elbow. */
 	void StiffArm(int32 Side, const AAthlete& Other);
 	void CradleBall(double Strength);
@@ -211,6 +221,10 @@ private:
 
 	// Running, in AthleteRun.cpp.
 	bool WantsToRun(const FSense& Body) const;
+	/** Has the ball and gets low, to run through somebody. */
+	bool IsDucking() const;
+	/** Has met the one he means to wrap, and goes on pushing with his legs. */
+	bool IsDrivingThrough() const;
 	void StartRun(const FSense& Body);
 	void StopRun(const FSense& Body);
 	void Run(const FSense& Body, float DeltaSeconds);
@@ -223,6 +237,10 @@ private:
 	void TurnHeading(const FVector2D& Velocity, float DeltaSeconds);
 	/** The change of speed the player wants, no more than muscle and grip allow. m/s^2 */
 	FVector2D WantedAcceleration(const FVector2D& Velocity) const;
+	/** The push of lev.Push, which comes on top of what the legs do. Works out how hard it is now, and does it. */
+	void PushOn(const FSense& Body, float DeltaSeconds);
+	/** Until another athlete could touch him, if both go on as they do, and which way that one is. */
+	double SecondsToMeeting(FVector2D& Towards) const;
 	/** Moves the gait on: which foot is down, which is in the air, and when that changes. */
 	void Stride(const FSense& Body, const FVector2D& Acceleration, float DeltaSeconds);
 	double SecondsToLanding(int32 Side) const;
@@ -267,6 +285,8 @@ private:
 
 	// Blocking, in AthleteBlock.cpp.
 	bool WantsToBlock(const FSense& Body) const;
+	/** With the ball, the pads down and someone against him, he drives on with a blocker's stance and short steps. */
+	bool WantsToDrive(const FSense& Body) const;
 	void StartBlock(const FSense& Body);
 	void Block(const FSense& Body, float DeltaSeconds);
 	/** How far a push on the body shifts its balance, m. Felt from what the legs did and what came of it. */
@@ -296,6 +316,8 @@ private:
 	bool bAlert = false; // busy keeping its balance
 	FVector HelpN = FVector::ZeroVector;
 	FVector HelpNm = FVector::ZeroVector;
+	FVector LegN = FVector::ZeroVector;
+	FVector PushedN = FVector::ZeroVector;
 
 	FVector Heading = FVector::ForwardVector;
 	int32 Steps = 0;
@@ -337,12 +359,19 @@ private:
 	float MeetTime = 0.f; // left with the hands up, seconds
 	bool bArmOut = false; // the stiff arm has been thrust out
 	float InTouch = 0.f;  // left of being in contact with another athlete, seconds
+	float TouchTime = 0.f; // since that began, seconds
+	float Shaky = 0.f;     // left of finding his feet after getting up, seconds
 
 
 	// Running.
 	bool bRunning = false;
 	double Cutting = 0;    // turning or braking, 0 to 1
 	double SpeedingUp = 0; // 0 to 1, and none while cutting
+	double JustTurned = 0; // 1 in a cut, and back to 0 when he has run straight for a moment
+	double Finely = 1;     // how finely the frame rate lets him steer his legs, 0 at 30 fps and 1 from 60
+	double Able = 1;       // to take the long steps of a hard push: not at 30 fps, not with the pads down, not against someone and not when he just got up
+	double Hard = 0;       // how hard he pushes to speed up or to cut, 0 to 1
+	double SwingNeeds[2] = {0, 0}; // until each leg could land, seconds
 	UPROPERTY() TArray<TObjectPtr<UPhysicsConstraintComponent>> PassLinks;
 	int32 StanceSide = INDEX_NONE; // the foot on the ground, if any
 	int32 LandSide = 0;            // the foot that lands next
@@ -356,6 +385,7 @@ private:
 	double Lifted = 0; // how hard the ground holds the body up, m/s^2
 	FVector2D Placing = FVector2D::ZeroVector; // acceleration to put the next foot down for, m/s^2
 	FVector2D RunLean = FVector2D::ZeroVector;
+	FVector2D Pushing = FVector2D::ZeroVector; // see PushOn, m/s^2
 	float RideHeight = 1.f; // of the pelvis, m
 
 	// Posture.
@@ -367,7 +397,7 @@ private:
 	double Vigour = 1;        // of the arms and shoulders. Less when he jogs or is thrown off balance
 	double TwistShare = 1;    // of the usual twist
 	double ShoulderLead = 0;  // of the shoulders ahead of the hips into a turn, rad
-	double ArmTurn = 0;       // of the shoulders, to bring a stiff arm further ahead, rad
+	double ArmTurn = 0;       // of the shoulders, to bring a stiff arm further ahead, or both arms round to someone he runs past, rad
 	double TrunkTurn[3] = {0, 0, 0}; // how far pelvis, abdomen and chest should be turned from where he faces, rad
 	float Readiness = 0.f;    // 0 to 1, of someone who waits for an opponent
 	float WaitTime = 0.f;
@@ -386,6 +416,7 @@ private:
 
 	// Blocking.
 	bool bBlocking = false;
+	bool bDriving = false; // with the ball, see WantsToDrive. Then bBlocking is true as well
 	int32 LastSwing = 0;
 	FVector2D Pace = FVector2D::ZeroVector; // see BlockSpeed
 	FVector2D Loaded = FVector2D::ZeroVector; // see FeelLoad

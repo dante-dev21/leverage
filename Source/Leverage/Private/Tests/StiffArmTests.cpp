@@ -1,3 +1,4 @@
+#include "ChaseDrill.h"
 #include "PairField.h"
 #include "SimUnits.h"
 #include "Components/PrimitiveComponent.h"
@@ -63,6 +64,28 @@ bool FStiffArmKeepsOffTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStiffArmGainsTest, "Leverage.Arms.StiffArmGainsGround", PhysicsTestFlags)
+bool FStiffArmGainsTest::RunTest(const FString&)
+{
+	// On the run, from the side of the free arm. Someone who comes straight at him is too fast for an arm.
+	constexpr int32 Tries = 64; // with 32, chance alone moves the gain by more than a metre
+	double Metres[2] = {0, 0};
+	int32 Down[2] = {0, 0};
+	for (const bool bStiffArm : {false, true})
+	{
+		for (int32 Seed = 1; Seed <= Tries; ++Seed)
+		{
+			const FChaseDrill::FResult One = FChaseDrill::Run(60, 2.5, -2.5, Seed, bStiffArm);
+			Metres[bStiffArm] += One.Metres / Tries;
+			Down[bStiffArm] += One.bDown;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("Chased by the computer's defender: carried %.1f m and down in %d of %d, with a stiff arm %.1f m and %d"), Metres[0], Down[0], Tries, Metres[1], Down[1]));
+	TestTrue(TEXT("He gets further with a stiff arm"), Metres[1] > Metres[0] + 1);
+	TestTrue(TEXT("and goes down less often"), Down[1] < Down[0]);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStiffArmReachTest, "Leverage.Arms.StiffArmGoesOutAndComesBack", PhysicsTestFlags)
 bool FStiffArmReachTest::RunTest(const FString&)
 {
@@ -93,14 +116,7 @@ bool FStiffArmReachTest::RunTest(const FString&)
 		TestTrue(TEXT("The ball stays where it is"), Pair.Runner->GetBall() == Pair.Ball);
 	}
 
-	// With nobody near, the button does nothing.
-	FPairField Alone(6, 40);
-	Alone.HandBall();
-	Alone.Run(1);
-	const double Rest = ArmBend(*Alone.Runner, ForearmL);
-	Alone.Runner->Intent.bStiffArm = true;
-	Alone.Run(1);
-	TestTrue(TEXT("The arm stays down with nobody near"), FMath::Abs(ArmBend(*Alone.Runner, ForearmL) - Rest) < 15);
+	// With nobody near he only gets the arm ready: see StiffArmShowsAtOnce.
 	FPairField Near(1.35, 40);
 	Near.HandBall();
 	Near.Run(1);
@@ -114,6 +130,69 @@ bool FStiffArmReachTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("The free hand is %.0f cm high, %.0f with the button held, %.0f after letting go"), Low, High, After));
 	TestTrue(TEXT("The hand comes up for someone near"), High > Low + 25);
 	TestTrue(TEXT("Letting go brings it back"), After < Low + 10);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStiffArmShowsTest, "Leverage.Arms.StiffArmShowsAtOnce", PhysicsTestFlags)
+bool FStiffArmShowsTest::RunTest(const FString&)
+{
+	for (const float Rate : Rates)
+	{
+		for (const bool bRuns : {false, true})
+		{
+			for (const bool bLeft : {false, true}) // the arm with the ball
+			{
+				const ESegment Free = bLeft ? HandR : HandL;
+				const ESegment Elbow = bLeft ? ForearmR : ForearmL;
+				const int32 Side = bLeft ? 1 : 0;
+				FPairField Pair(40, 40, Rate); // nobody near
+				Pair.HandBall(bLeft);
+				Pair.Run(1);
+				if (bRuns)
+				{
+					Pair.Runner->Intent.Move = Pair.Direction(180);
+					Pair.Run(1.5);
+				}
+				// From the shoulder to the hand, the way he faces: ahead, out to the side of that arm, and up. Averaged, because a runner's arms swing.
+				struct FPlaceOfHand { double Ahead = 0, Out = 0, Up = 0, Palm = 0, Bend = 0; };
+				auto Watch = [&](double Seconds)
+				{
+					FPlaceOfHand Sum;
+					Pair.Run(Seconds, [&]
+					{
+						const FVector Way = Pair.Direction(180);
+						const FVector Right = Pair.Direction(270);
+						const FTransform Trunk = Pair.Runner->GetPart(Chest)->GetComponentTransform();
+						const FVector Joint = Trunk.TransformPositionNoScale((Segments()[bLeft ? UpperArmR : UpperArmL].Joint - Segments()[Chest].Centre) * 100);
+						const FVector To = (Pair.Runner->GetPart(Free)->GetComponentLocation() - Joint) * SimUnits::MPerCm;
+						const double Share = 1 / (Seconds * Rate);
+						Sum.Ahead += (To | Way) * Share;
+						Sum.Out += (To | Right) * (Side ? 1 : -1) * Share;
+						Sum.Up += To.Z * Share;
+						Sum.Palm += (Pair.Runner->GetPart(Free)->GetRightVector() | Way) * (Side ? -1 : 1) * Share; // with the arms hanging, the palms face each other
+						Sum.Bend += ArmBend(*Pair.Runner, Elbow) * Share;
+					});
+					return Sum;
+				};
+				const FPlaceOfHand Before = Watch(0.5);
+				Pair.Runner->Intent.bStiffArm = true;
+				Pair.Run(0.3); // that is how soon it shows
+				const FPlaceOfHand Held = Watch(0.5);
+				Pair.Runner->Intent.bStiffArm = false;
+				Pair.Run(0.7);
+				const FPlaceOfHand After = Watch(0.5);
+				AddInfo(FString::Printf(TEXT("%.0f fps, %s, %s arm: the hand is %.0f cm ahead of the shoulder, %.0f out and %.0f up, then with the button %.0f, %.0f and %.0f, elbow bent %.0f degrees, palm %.2f to the front, and afterwards %.0f, %.0f and %.0f"), Rate, bRuns ? TEXT("running") : TEXT("standing"), bLeft ? TEXT("right") : TEXT("left"),
+					Before.Ahead * 100, Before.Out * 100, Before.Up * 100, Held.Ahead * 100, Held.Out * 100, Held.Up * 100, Held.Bend, Held.Palm, After.Ahead * 100, After.Out * 100, After.Up * 100));
+				TestTrue(TEXT("The hand comes up to the shoulder"), Held.Up > Before.Up + 0.15 && Held.Up > -0.1);
+				TestTrue(TEXT("in front of him"), Held.Ahead > 0.2);
+				TestTrue(TEXT("and out to the side, where it can be seen from behind"), Held.Out > 0.1);
+				TestTrue(TEXT("The elbow is bent, ready to push"), Held.Bend > 50);
+				TestTrue(TEXT("The palm is to the front"), Held.Palm > 0.6);
+				TestTrue(TEXT("Letting go brings the arm back"), After.Up < Held.Up - 0.15);
+				TestTrue(TEXT("He stays up and keeps the ball"), Pair.Runner->IsUp() && Pair.Runner->GetBall() == Pair.Ball);
+			}
+		}
+	}
 	return true;
 }
 

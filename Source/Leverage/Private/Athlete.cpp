@@ -34,7 +34,7 @@ AAthlete::AAthlete()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickGroup = TG_PrePhysics;
-	Profile.DriveForceN = 800.f; // more than this and the legs cannot keep up yet
+	Profile.DriveForceN = 1100.f; // gets him to full speed in about 3 s. With more he falls more often
 	Profile.BallGripN = 500.f;   // against the ribs, with the whole arm around it
 
 	const TConstArrayView<FSegmentPlan> Plan = Segments();
@@ -289,6 +289,7 @@ void AAthlete::Tick(float DeltaSeconds)
 	{
 		InTouch = Held->InTouch = InTouchSeconds;
 	}
+	TouchTime = InTouch > 0.f ? TouchTime + Simulated : 0.f;
 	Think(Simulated);
 	PoseArms(Simulated);
 }

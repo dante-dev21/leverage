@@ -4,9 +4,12 @@
 
 namespace
 {
-	constexpr double DistanceCm = 500;
-	constexpr double PitchDeg = -18;
-	constexpr double FocusHeightCm = 170; // above the head, so that an opponent straight ahead shows over it
+	// Low and close, because the grass that rushes past near the lens is most of what makes a runner look fast.
+	constexpr double DistanceCm = 440;
+	constexpr double PitchDeg = -15;
+	constexpr double FocusHeightCm = 175;
+	// To the left of him, or his helmet hides whoever comes straight at him. He mostly carries the ball on the right, so this side also shows his free arm.
+	constexpr double AsideCm = 70;
 	constexpr double TurnRateDeg = 120;    // a second
 	constexpr double DownTurnRateDeg = 270; // once its own player is off his feet: until he is up again, nobody steers by the view
 	constexpr double SwingDeg = 60;        // the view is swinging round while it has this far to go
@@ -14,10 +17,10 @@ namespace
 	constexpr double StickBack = 0.05;     // and goes on meaning it until it is back here
 	constexpr double TurnFromCm = 150;     // an opponent closer than this can be anywhere, so the view holds still
 
-	constexpr float StillFov = 75;
-	constexpr float WideFov = 81;      // at full speed
-	constexpr double WideFromCm = 250; // a second
-	constexpr double WideToCm = 650;
+	constexpr float StillFov = 74;
+	constexpr float WideFov = 90;      // at full speed
+	constexpr double WideFromCm = 200; // a second
+	constexpr double WideToCm = 800;
 	constexpr float ShakeDeg = 0.9f;   // at most
 	constexpr float ShakeSeconds = 0.13f;
 	constexpr float ShakeHz = 11;
@@ -138,7 +141,7 @@ void AChaseCamera::Tick(float DeltaSeconds)
 	Shake *= FMath::Exp(-DeltaSeconds / ShakeSeconds);
 	const float Swing = UE_TWO_PI * ShakeHz * ShakeTime;
 	const FRotator Shaken(ShakeDeg * Shake * FMath::Sin(Swing), 0.6f * ShakeDeg * Shake * FMath::Sin(0.8f * Swing), 0);
-	SetActorLocationAndRotation(At - View.Vector() * DistanceCm, View + Shaken);
+	SetActorLocationAndRotation(At - View.Vector() * DistanceCm - FRotationMatrix(View).GetUnitAxis(EAxis::Y) * AsideCm, View + Shaken);
 	const double Speed = Mine->CentreOfMassVelocity().Size2D();
 	const float Fov = FMath::Lerp(StillFov, WideFov, static_cast<float>(FMath::SmoothStep(WideFromCm, WideToCm, Speed)));
 	GetCameraComponent()->SetFieldOfView(FMath::FInterpTo(GetCameraComponent()->FieldOfView, Fov, DeltaSeconds, 2.f));

@@ -34,7 +34,7 @@ private:
 	float Width(const FString& Text, float Size, bool bBold = true) const;
 	void Fill(float X, float Y, float Wide, float Tall, const FLinearColor& Color);
 	/** A key with what it does beside it. Returns the width. */
-	float DrawKey(const FKeyHelp& Help, float X, float Y, float Size, float Strength);
+	float DrawKey(const FKeyHelp& Help, float X, float Y, float Size, float Strength, bool bHeld = false);
 
 	void DrawBoard();
 	void DrawRun();
@@ -54,6 +54,7 @@ private:
 	float Middle = 0;
 	bool bSound = true;
 	bool bReplays = true;
+	bool bQuickFeet = false;
 	int32 Level = 1;
 	double SwitchedAt = -100;
 	FString Switched; // what a key just did

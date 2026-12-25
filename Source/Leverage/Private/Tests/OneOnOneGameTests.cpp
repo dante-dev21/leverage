@@ -85,6 +85,40 @@ namespace
 	}));
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCarryStartsWithTheRunnerTest, "Leverage.Game.CarryStartsWithTheRunner", PhysicsTestFlags)
+bool FCarryStartsWithTheRunnerTest::RunTest(const FString&)
+{
+	using EPhase = AOneOnOneReferee::EPhase;
+	auto SecondsUntilLive = [](int32 HumanSide, bool bPresses, bool bHeldUp)
+	{
+		FTestField Field;
+		AOneOnOneReferee* Referee = Field.World->SpawnActor<AOneOnOneReferee>();
+		Referee->HumanSide = HumanSide;
+		Referee->HumanIntent.Move = bPresses ? FVector(1, 0, 0) : FVector::ZeroVector;
+		Referee->StartMatch(1);
+		if (bHeldUp)
+		{
+			Referee->EndPhaseIn(UE_BIG_NUMBER); // as the first page does
+		}
+		int32 Frames = 0;
+		while (Referee->GetPhase() == EPhase::Set && Frames < 180)
+		{
+			Field.Step(1.f / 60);
+			++Frames;
+		}
+		return Frames / 60.0;
+	};
+	// The first side has the ball in the first carry.
+	const double Runs = SecondsUntilLive(0, true, false);
+	TestTrue(*FString::Printf(TEXT("Running starts the carry: %.2f s"), Runs), Runs > 0.4 && Runs < 0.6);
+	const double Waits = SecondsUntilLive(0, false, false);
+	TestTrue(*FString::Printf(TEXT("It starts by itself for someone who waits: %.2f s"), Waits), Waits > 1.4 && Waits < 1.6);
+	const double Defends = SecondsUntilLive(1, true, false);
+	TestTrue(*FString::Printf(TEXT("A defender cannot start it: %.2f s"), Defends), Defends > 1.4 && Defends < 1.6);
+	TestTrue(TEXT("Nothing starts while the first page is up"), SecondsUntilLive(0, true, true) >= 3);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FChaseCameraTest, "Leverage.Game.SteeringSurvivesTheSwing", PhysicsTestFlags)
 bool FChaseCameraTest::RunTest(const FString&)
 {

@@ -1,6 +1,6 @@
 # Leverage
 
-An original American football game where physics decides the outcome of every play. "Leverage" is a working title.
+An original American football game where physics decides the outcome of every play. "Leverage" is a working title. It is a hobby project and not for sale.
 
 Built with Unreal Engine 5.9 and C++.
 
@@ -30,10 +30,13 @@ You are number 27. Carry the ball 20 yards to the gold line, then stop the compu
 | Easy, normal or hard opponent, from the next carry | 1, 2, 3 | |
 | Sound on or off | M | |
 | Replays on or off | V | |
+| Quick feet on or off, off at the start | B | |
 
-The first carry waits on a page with the rules until you press a key. A level changes how soon the computer reacts and how early it goes for the tackle, never its body.
+**Quick feet** is an experiment: a push from nowhere while nobody touches you, for both players, so that he goes where the key points much sooner. In a sharp cut it does about half of the work. It is there to find out by hand how quick the runner should feel. The screen says so while it is on.
 
-With the ball: cut late, because the defender commits before reaching you. A stiff arm keeps a slow or glancing tackler off, on the side of your free arm only, which is your left. Meanwhile that hand cannot cover the ball. Get low when you cannot avoid the hit. On defense: go through the runner, and start wrapping just before you get there.
+The first carry waits on a page with the rules until you press a key. After that, when you have the ball, start running and the play is on. A level changes how soon the computer reacts and how early it goes for the tackle, never its body.
+
+With the ball: cut early, when he is still 5 to 6 m away. At 4 m he usually gets you. Get low just before someone hits you from the front, most of all when you are standing. When he comes from the side stay tall and run: low you are a little slower. Do not zigzag with it held, you trip more easily. The stiff arm can help a little against someone who chases you, but costs you ground against one who comes straight at you. It is your left arm, and meanwhile that hand cannot cover the ball. On defense: go through the runner, and start wrapping just before you get there.
 
 ### Body lab
 

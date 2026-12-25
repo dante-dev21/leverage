@@ -36,6 +36,9 @@ namespace
 	constexpr double BallShare = 0.75;     // the arm with the ball does not swing
 	constexpr double LowShare = 0.5;       // with the pads all the way down
 	constexpr double EasyShare = 0.1;      // of the usual movement, when hardly trying
+	constexpr double HitFirmness = 0.45;    // of the back of a runner in the moment someone hits him. It takes muscles a while to answer a blow
+	constexpr double HitSeconds = 0.2;      // that this lasts
+	constexpr double FirmUpSeconds = 0.2;   // and then until he holds himself as firmly as before
 	constexpr double SmoothSeconds = 0.023; // with longer frames he answers late, so he moves less
 
 	// Free arms on the run, degrees
@@ -151,8 +154,11 @@ void AAthlete::PoseTrunk()
 	// Damping makes the trunk lag behind the legs, so aim that much ahead of time.
 	const double Rate = FMath::Abs(LeftAhead) < WidestStride ? -LeftAheadRate * TwistShare * (ShoulderTurn + HipTurn) : 0;
 	const double Turn = TrunkTurn[2] - TrunkTurn[0] + Rate * TrunkDamping;
-	AimJoint(Abdomen, TurnedBy(Turn * AbdomenShare), 1, TrunkDamping);
-	AimJoint(Chest, TurnedBy(Turn * (1 - AbdomenShare)), 1, TrunkDamping);
+	// A tackler has braced himself for the hit, and so has a carrier with his arm out. Anyone else who is touched, hard or not, bends before his back answers.
+	const bool bHit = InTouch > 0.f && !WrapTarget.IsValid() && !bArmOut;
+	const double Firmness = bHit ? FMath::Lerp(HitFirmness, 1.0, FMath::Clamp((TouchTime - HitSeconds) / FirmUpSeconds, 0.0, 1.0)) : 1;
+	AimJoint(Abdomen, TurnedBy(Turn * AbdomenShare), Firmness, TrunkDamping);
+	AimJoint(Chest, TurnedBy(Turn * (1 - AbdomenShare)), Firmness, TrunkDamping);
 }
 
 void AAthlete::SwingArm(int32 Side)

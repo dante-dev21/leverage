@@ -49,6 +49,7 @@ namespace
 	// With the hips below this the body is falling, m.
 	constexpr double CollapsedM = 0.65;
 	constexpr double LowestM = 0.5;        // about the height of the knees
+	constexpr float ShakySeconds = 1.5f; // that someone who got up takes short, careful steps
 
 	// Once steady, bring the feet back together.
 	constexpr double RestingWidth = 0.20;
@@ -229,6 +230,8 @@ void AAthlete::Think(float DeltaSeconds)
 	FSense Body = Sense();
 	HelpN = FVector::ZeroVector;
 	HelpNm = FVector::ZeroVector;
+	LegN = FVector::ZeroVector;
+	PushedN = FVector::ZeroVector;
 	const FVector2D Forward(Heading);
 	const FVector2D Right(-Heading.Y, Heading.X);
 	const FVector2D FromMiddle = Body.Capture - (Body.Foot[0] + Body.Foot[1]) * 0.5;
@@ -245,17 +248,22 @@ void AAthlete::Think(float DeltaSeconds)
 		SwingSide = INDEX_NONE;
 		GatherSide = INDEX_NONE;
 	}
-	if (!bRunning || !bUp)
+	// A carrier who drives on comes straight out of his run, one leg close behind the other. If they could touch, the back one would never get past.
+	if ((!bRunning && !bDriving) || !bUp)
 	{
 		LetLimbsTouch();
 	}
 	if (!bUp)
 	{
-		bBlocking = false;
+		bBlocking = bDriving = false;
+		Shaky = ShakySeconds;
 		PoseFall(Body, DeltaSeconds);
 		return;
 	}
-	if (WantsToBlock(Body))
+	Shaky = FMath::Max(0.f, Shaky - DeltaSeconds);
+	const bool bBlock = WantsToBlock(Body);
+	bDriving = !bBlock && WantsToDrive(Body);
+	if (bBlock || bDriving)
 	{
 		if (!bBlocking)
 		{

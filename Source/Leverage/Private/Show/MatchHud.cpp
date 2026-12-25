@@ -1,5 +1,6 @@
 #include "Show/MatchHud.h"
 #include "Show/MatchShow.h"
+#include "Athlete.h"
 #include "OneOnOneReferee.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
@@ -21,7 +22,7 @@ namespace
 	// What the keys do. The first page and the line at the bottom both read these.
 	const FKeyHelp WithBall[] = {{TEXT("W A S D"), TEXT("run")}, {TEXT("Ctrl"), TEXT("get low and cover the ball")}, {TEXT("Left mouse"), TEXT("hold for a stiff arm")}};
 	const FKeyHelp OnDefense[] = {{TEXT("W A S D"), TEXT("run")}, {TEXT("Ctrl"), TEXT("get low")}, {TEXT("Left mouse"), TEXT("hold to wrap him up")}};
-	const FKeyHelp Always[] = {{TEXT("R"), TEXT("new match")}, {TEXT("M"), TEXT("sound")}, {TEXT("V"), TEXT("replays")}, {TEXT("Tab"), TEXT("body lab")}};
+	const FKeyHelp Always[] = {{TEXT("R"), TEXT("new match")}, {TEXT("M"), TEXT("sound")}, {TEXT("V"), TEXT("replays")}, {TEXT("B"), TEXT("quick feet")}, {TEXT("Tab"), TEXT("body lab")}};
 
 	const TCHAR* const LevelNames[3] = {TEXT("easy"), TEXT("normal"), TEXT("hard")};
 
@@ -95,15 +96,15 @@ void AMatchHud::Fill(float X, float Y, float Wide, float Tall, const FLinearColo
 	DrawRect(Color, X * Scale, Y * Scale, Wide * Scale, Tall * Scale);
 }
 
-float AMatchHud::DrawKey(const FKeyHelp& Help, float X, float Y, float Size, float Strength)
+float AMatchHud::DrawKey(const FKeyHelp& Help, float X, float Y, float Size, float Strength, bool bHeld)
 {
 	const float Cap = Width(Help.Key, Size) + Size * 1.1f;
-	Fill(X, Y, Cap, Size * 1.9f, Faded(Paper, 0.9f * Strength));
+	Fill(X, Y, Cap, Size * 1.9f, bHeld ? Gold : Faded(Paper, 0.9f * Strength));
 	Fill(X, Y + Size * 1.7f, Cap, Size * 0.2f, Faded(Faint, Strength));
 	// Dark letters on a light key need no shadow.
 	FCanvasTextItem Letters(FVector2D((X + Size * 0.55f) * Scale, (Y + Size * 0.22f) * Scale), FText::FromString(Help.Key), Font(Size * Scale, true), Faded(FLinearColor(0.02f, 0.02f, 0.03f), Strength));
 	Canvas->DrawItem(Letters);
-	return Cap + Size * 0.6f + Write(Help.What, X + Cap + Size * 0.6f, Y + Size * 0.22f, Size, Faded(Paper, Strength), 0, false);
+	return Cap + Size * 0.6f + Write(Help.What, X + Cap + Size * 0.6f, Y + Size * 0.22f, Size, bHeld ? Gold : Faded(Paper, Strength), 0, false);
 }
 
 void AMatchHud::DrawHUD()
@@ -256,9 +257,14 @@ void AMatchHud::DrawKeys()
 	}
 	float X = Middle - Wide * 0.5f;
 	Fill(X - 18, Y - 10, Wide + 36, Size * 1.9f + 20, Faded(Dark, Strength));
-	for (const FKeyHelp& Help : Moves)
+	// What he is told to do right now lights up, in the order of the lists above.
+	const AAthlete* Me = Referee->GetPlayer(You);
+	const FPlayerIntent Told = Me ? Me->Intent : FPlayerIntent();
+	const bool bHeld[] = {false, Told.PadLevel > 0.5f, Told.bStiffArm || Told.bWrap};
+	static_assert(UE_ARRAY_COUNT(WithBall) == UE_ARRAY_COUNT(bHeld) && UE_ARRAY_COUNT(OnDefense) == UE_ARRAY_COUNT(bHeld));
+	for (int32 Index = 0; Index < Moves.Num(); ++Index)
 	{
-		X += DrawKey(Help, X, Y, Size, Strength) + Apart;
+		X += DrawKey(Moves[Index], X, Y, Size, Strength, bHeld[Index]) + Apart;
 	}
 }
 
@@ -294,6 +300,12 @@ void AMatchHud::DrawSwitches()
 		SwitchedAt = Now;
 		Switched = bReplays ? TEXT("replays on") : TEXT("replays off");
 	}
+	if (bQuickFeet != AMatchShow::WantsQuickFeet())
+	{
+		bQuickFeet = !bQuickFeet;
+		SwitchedAt = Now;
+		Switched = bQuickFeet ? TEXT("Quick feet: on") : TEXT("Quick feet: off");
+	}
 	if (Level != AOneOnOneReferee::GetLevel())
 	{
 		Level = AOneOnOneReferee::GetLevel();
@@ -306,6 +318,10 @@ void AMatchHud::DrawSwitches()
 		const float Wide = Width(Switched, 26) + 40;
 		Fill(Right - Wide, BoardTop, Wide, 50, Dark);
 		Write(Switched, Right - 20, BoardTop + 9, 26, Paper, 1);
+	}
+	else if (bQuickFeet)
+	{
+		Write(TEXT("Quick feet"), Middle * 2 - 68, BoardTop + 12, 20, Paper, 1); // it changes how the game plays, so it stays on the screen
 	}
 }
 
@@ -335,7 +351,7 @@ void AMatchHud::DrawWelcome()
 		}
 		Write(Tip, X, Rows + 226, 21, Faint, 0, false);
 	};
-	Column(TEXT("WITH THE BALL"), WithBall, TEXT("Cut late. He commits before he gets to you."), Left + 60, SideColor[0]);
+	Column(TEXT("WITH THE BALL"), WithBall, TEXT("Cut early, while he is still 5 metres away."), Left + 60, SideColor[0]);
 	Column(TEXT("ON DEFENSE"), OnDefense, TEXT("Run through him, and wrap just before you hit."), Middle + 30, SideColor[1]);
 
 	Write(TEXT("Opponent"), Left + 60, Rows + 278, 23, Paper);
