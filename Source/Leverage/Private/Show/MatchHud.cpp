@@ -351,7 +351,7 @@ void AMatchHud::DrawWelcome()
 		}
 		Write(Tip, X, Rows + 226, 21, Faint, 0, false);
 	};
-	Column(TEXT("WITH THE BALL"), WithBall, TEXT("Cut late. He commits before he gets to you."), Left + 60, SideColor[0]);
+	Column(TEXT("WITH THE BALL"), WithBall, TEXT("Cut early, while he is still 5 metres away."), Left + 60, SideColor[0]);
 	Column(TEXT("ON DEFENSE"), OnDefense, TEXT("Run through him, and wrap just before you hit."), Middle + 30, SideColor[1]);
 
 	Write(TEXT("Opponent"), Left + 60, Rows + 278, 23, Paper);
